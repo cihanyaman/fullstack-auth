@@ -1,17 +1,9 @@
 const API_URL = "http://localhost:3000/api/auth";
-
-// DOM Elementleri
-const authAlani = document.getElementById("authAlani");
-const profilAlani = document.getElementById("profilAlani");
-const tabGiris = document.getElementById("tabGiris");
-const tabKayit = document.getElementById("tabKayit");
-const girisForm = document.getElementById("girisForm");
-const kayitForm = document.getElementById("kayitForm");
-const mesajP = document.getElementById("mesaj");
-const cikisBtn = document.getElementById("cikisBtn");
-const temaBtn = document.getElementById("temaBtn");
+const NOTLAR_URL = "http://localhost:3000/api/notlar";
 
 // Karanlık Mod (Dark Mode) yönetimi
+const temaBtn = document.getElementById("temaBtn");
+
 if (localStorage.getItem("tema") === "dark") {
   document.body.classList.add("dark");
   temaBtn.textContent = "☀️";
@@ -24,9 +16,28 @@ temaBtn.addEventListener("click", () => {
   localStorage.setItem("tema", koyuMu ? "dark" : "light");
 });
 
+// DOM Elementleri
+const authAlani = document.getElementById("authAlani");
+const profilAlani = document.getElementById("profilAlani");
+const tabGiris = document.getElementById("tabGiris");
+const tabKayit = document.getElementById("tabKayit");
+const girisForm = document.getElementById("girisForm");
+const kayitForm = document.getElementById("kayitForm");
+const mesajP = document.getElementById("mesaj");
+const cikisBtn = document.getElementById("cikisBtn");
+
+const notForm = document.getElementById("notForm");
+const notListesi = document.getElementById("notListesi");
+const notMesaj = document.getElementById("notMesaj");
+
 function mesajGoster(metin, tip = "hata") {
   mesajP.textContent = metin;
   mesajP.className = `mesaj ${tip}`;
+}
+
+function notMesajGoster(metin, tip = "hata") {
+  notMesaj.textContent = metin;
+  notMesaj.className = `mesaj ${tip}`;
 }
 
 // Sekme geçişleri
@@ -133,6 +144,9 @@ async function profiliYukle() {
 
     authAlani.classList.add("gizli");
     profilAlani.classList.remove("gizli");
+
+    // Profil açıldığında kullanıcının kendi notlarını yükle
+    notlariYukle();
   } catch {
     mesajGoster("Profil bilgileri alınamadı.");
   }
@@ -141,10 +155,117 @@ async function profiliYukle() {
 // 4. ÇIKIŞ YAP
 cikisBtn.addEventListener("click", () => {
   localStorage.removeItem("token");
+  notListesi.innerHTML = "";
+  notMesajGoster("");
   profilAlani.classList.add("gizli");
   authAlani.classList.remove("gizli");
   mesajGoster("Çıkış yapıldı.", "basari");
 });
 
-// Sayfa ilk açıldığında token varsa otomatik profili yükle
+// 5. KULLANICININ KENDİ NOTLARINI GETİR (GET /api/notlar)
+async function notlariYukle() {
+  const token = localStorage.getItem("token");
+  if (!token) return;
+
+  try {
+    const cevap = await fetch(NOTLAR_URL, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (!cevap.ok) {
+      return notMesajGoster("Notlar yüklenemedi.");
+    }
+
+    const notlar = await cevap.json();
+    notListesi.innerHTML = "";
+
+    if (notlar.length === 0) {
+      notListesi.innerHTML = '<p class="bos-not">Henüz hiç notun yok.</p>';
+      return;
+    }
+
+    notlar.forEach((not) => {
+      const kart = document.createElement("div");
+      kart.className = "not-karti";
+
+      const icerikKutusu = document.createElement("div");
+      icerikKutusu.className = "not-icerik-kutusu";
+
+      const baslikEl = document.createElement("h4");
+      baslikEl.textContent = not.baslik;
+
+      const icerikEl = document.createElement("p");
+      icerikEl.textContent = not.icerik || "";
+
+      icerikKutusu.append(baslikEl, icerikEl);
+
+      const silBtn = document.createElement("button");
+      silBtn.className = "btn-not-sil";
+      silBtn.type = "button";
+      silBtn.textContent = "Sil";
+      silBtn.addEventListener("click", () => notSil(not.id));
+
+      kart.append(icerikKutusu, silBtn);
+      notListesi.appendChild(kart);
+    });
+  } catch {
+    notMesajGoster("Sunucuya bağlanılamadı.");
+  }
+}
+
+// 6. YENİ NOT EKLE (POST /api/notlar)
+notForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  notMesajGoster("");
+
+  const token = localStorage.getItem("token");
+  const baslik = document.getElementById("notBaslik").value.trim();
+  const icerik = document.getElementById("notIcerik").value.trim();
+
+  try {
+    const cevap = await fetch(NOTLAR_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ baslik, icerik }),
+    });
+
+    const veri = await cevap.json();
+    if (!cevap.ok) {
+      return notMesajGoster(veri.hata || "Not eklenemedi.");
+    }
+
+    notForm.reset();
+    notMesajGoster("Not eklendi!", "basari");
+    notlariYukle();
+  } catch {
+    notMesajGoster("Sunucuya bağlanılamadı.");
+  }
+});
+
+// 7. NOT SİL (DELETE /api/notlar/:id)
+async function notSil(id) {
+  const token = localStorage.getItem("token");
+  notMesajGoster("");
+
+  try {
+    const cevap = await fetch(`${NOTLAR_URL}/${id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    const veri = await cevap.json();
+    if (!cevap.ok) {
+      return notMesajGoster(veri.hata || "Not silinemedi.");
+    }
+
+    notlariYukle();
+  } catch {
+    notMesajGoster("Sunucuya bağlanılamadı.");
+  }
+}
+
+// Sayfa ilk açıldığında token varsa otomatik giriş yap ve notları yükle
 profiliYukle();

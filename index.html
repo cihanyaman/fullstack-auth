@@ -75,6 +75,29 @@
           <p><strong>Kayıt Tarihi</strong> <span id="profilTarih"></span></p>
         </div>
 
+        <!-- NOTLARIM BÖLÜMÜ -->
+        <div class="notlar-bolumu">
+          <h3>Notlarım</h3>
+
+          <form id="notForm">
+            <input
+              type="text"
+              id="notBaslik"
+              placeholder="Not başlığı..."
+              required
+            />
+            <textarea
+              id="notIcerik"
+              rows="3"
+              placeholder="Not içeriği (isteğe bağlı)..."
+            ></textarea>
+            <button class="btn-ana" type="submit">Not Ekle</button>
+          </form>
+
+          <p id="notMesaj" class="mesaj"></p>
+          <div id="notListesi" class="not-listesi"></div>
+        </div>
+
         <button id="cikisBtn" class="btn-cikis" type="button">Çıkış Yap</button>
       </section>
     </main>

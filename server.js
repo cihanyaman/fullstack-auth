@@ -2,6 +2,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const authRouter = require("./routes/auth");
+const notlarRouter = require("./routes/notlar");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -10,9 +11,11 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(__dirname));
 
+// Rotalar
 app.use("/api/auth", authRouter);
+app.use("/api/notlar", notlarRouter);
 
-// 404
+// 404 - Bilinmeyen API endpoint'i
 app.use("/api", (req, res) => {
   res.status(404).json({ hata: "Endpoint bulunamadı!" });
 });
@@ -27,5 +30,5 @@ app.use((err, req, res, next) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`Auth API çalışıyor: http://localhost:${PORT}`);
+  console.log(`Sunucu çalışıyor: http://localhost:${PORT}`);
 });
