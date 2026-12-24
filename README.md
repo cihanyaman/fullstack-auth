@@ -28,6 +28,10 @@ fullstack-auth/
 
 -**Korumalı Profil Rotası (GET /api/auth/me): Yalnızca Authorization: Bearer <token> başlığıyla geçerli bir token gönderen kullanıcıların erişimine açıktır. Şifre hash'i yanıt dışında tutularak sadece güvenli kullanıcı bilgileri döndürülür.
 
+-**İlişkisel Veritabanı (users ↔ notlar): PRAGMA foreign_keys = ON; ile yabancı anahtar kısıtlamaları aktiftir. notlar tablosundaki user_id alanı users(id) alanına ON DELETE CASCADE ile bağlıdır; bir kullanıcı silindiğinde ona ait tüm notlar otomatik olarak temizlenir.
+
+-**Yetkilendirme & Kullanıcıya Özel Notlar (/api/notlar): router.use(authMiddleware) ile tüm not rotaları koruma altındadır. user_id bilgisi güvenlik gereği istek gövdesinden değil, doğrudan doğrulanan JWT içindeki req.user.id değerinden alınır; her kullanıcı yalnızca kendi notlarını görebilir, güncelleyebilir ve silebilir.
+
 -**Auth Middleware (middleware/auth.js): Eksik, geçersiz veya süresi dolmuş token'larda 401 Unauthorized yanıtı döner; geçerli token'larda çözülen kullanıcı bilgisini req.user ile sonraki rotaya aktarır.
 
 -**Ortam Değişkenleri (.env & dotenv): PORT ve JWT_SECRET gibi yapılandırma ve gizli anahtarlar kaynak koddan ayrı tutulur.
@@ -36,8 +40,7 @@ fullstack-auth/
 
 -**Merkezi 404 ve Hata Yönetimi: Bilinmeyen /api/... rotaları için 404, geçersiz JSON gövdesi ve beklenmedik sunucu hataları için merkezi error middleware bulunur.
 
--**Modern Arayüz & Karanlık Mod: Büyük ve gölgeli kart tasarımı, üstte kilit ikonlu SVG login logosu, sekmeli Giriş/Kayıt geçişi, localStorage ile kalıcı token oturumu ve Açık/Karanlık Mod (🌙/☀️) desteği sunar.
-
+-**Modern Arayüz, Notlarım & Karanlık Mod: Büyük ve gölgeli kart tasarımı, üstte kilit ikonlu SVG login logosu, sekmeli Giriş/Kayıt geçişi, Profil ekranının altında yer alan Notlarım bölümü (XSS'e karşı textContent ile güvenli listeleme, ekleme ve silme), localStorage ile kalıcı token oturumu ve Açık/Karanlık Mod (🌙/☀️) desteği sunar.
 ## Kullanılan Teknolojiler
 
 -**Backend: Node.js (v22+), Express.js, node:sqlite (DatabaseSync), bcryptjs, jsonwebtoken, dotenv, CORS
