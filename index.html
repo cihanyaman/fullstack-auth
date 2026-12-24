@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Full-Stack Auth</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <button id="temaBtn" class="tema-btn" type="button" title="Temayı Değiştir">
+      🌙
+    </button>
+
+    <main class="kart">
+      <!-- Üst Login Logosu -->
+      <div class="logo-kutusu">
+        <div class="logo-ikon">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+        </div>
+      </div>
+
+      <!-- GİRİŞ / KAYIT EKRANI -->
+      <section id="authAlani">
+        <h2>Hoş Geldin</h2>
+        <p class="alt-baslik">Hesabına giriş yap veya yeni bir hesap oluştur</p>
+
+        <div class="sekmeler">
+          <button id="tabGiris" class="aktif" type="button">Giriş Yap</button>
+          <button id="tabKayit" type="button">Kayıt Ol</button>
+        </div>
+
+        <!-- Giriş Formu -->
+        <form id="girisForm">
+          <input type="email" id="girisEmail" placeholder="E-posta" required />
+          <input type="password" id="girisSifre" placeholder="Şifre" required />
+          <button class="btn-ana" type="submit">Giriş Yap</button>
+        </form>
+
+        <!-- Kayıt Formu -->
+        <form id="kayitForm" class="gizli">
+          <input type="text" id="kayitAd" placeholder="Ad Soyad" required />
+          <input type="email" id="kayitEmail" placeholder="E-posta" required />
+          <input
+            type="password"
+            id="kayitSifre"
+            placeholder="Şifre (en az 6 karakter)"
+            minlength="6"
+            required
+          />
+          <button class="btn-ana" type="submit">Kayıt Ol</button>
+        </form>
+
+        <p id="mesaj" class="mesaj"></p>
+      </section>
+
+      <!-- PROFİL EKRANI -->
+      <section id="profilAlani" class="gizli">
+        <h2>Profilim</h2>
+        <p class="alt-baslik">Oturumun aktif ve güvende</p>
+
+        <div class="profil-bilgi">
+          <p><strong>ID</strong> <span id="profilId"></span></p>
+          <p><strong>Ad</strong> <span id="profilAd"></span></p>
+          <p><strong>E-posta</strong> <span id="profilEmail"></span></p>
+          <p><strong>Kayıt Tarihi</strong> <span id="profilTarih"></span></p>
+        </div>
+
+        <button id="cikisBtn" class="btn-cikis" type="button">Çıkış Yap</button>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
