@@ -1,17 +1,31 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const rateLimit = require("express-rate-limit");
 const db = require("../db");
 const authMiddleware = require("../middleware/auth");
 
 const router = express.Router();
 
+// 15 dakikada en fazla 5 hatalı/ardışık giriş denemesi (Brute-force koruması)
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 dakika
+  max: 5, // Her IP için limit
+  standardHeaders: true, // RateLimit-* başlıklarını yanıtta döndür
+  legacyHeaders: false,
+  message: {
+    hata: "Çok fazla giriş denemesi yaptınız. Lütfen 15 dakika sonra tekrar deneyin.",
+  },
+});
+
 // 1. KAYIT OL (POST /api/auth/register)
 router.post("/register", async (req, res) => {
   const { ad, email, sifre } = req.body || {};
 
-  if (!ad || !email || !sifre) {
-    return res.status(400).json({ hata: "Ad, e-posta ve şifre zorunludur!" });
+  if (!ad || !ad.trim() || !email || !email.trim() || !sifre) {
+    return res
+      .status(400)
+      .json({ hata: "Ad, e-posta ve şifre alanları zorunludur!" });
   }
 
   if (sifre.length < 6) {
@@ -20,16 +34,16 @@ router.post("/register", async (req, res) => {
 
   const temizEmail = email.trim().toLowerCase();
 
-  // E-posta zaten kayıtlı mı?
+  // Aynı e-posta ile kayıt var mı?
   const mevcut = db
     .prepare("SELECT id FROM users WHERE email = ?")
     .get(temizEmail);
 
   if (mevcut) {
-    return res.status(409).json({ hata: "Bu e-posta zaten kullanılıyor!" });
+    return res.status(409).json({ hata: "Bu e-posta adresi zaten kayıtlı!" });
   }
 
-  // Şifreyi hashle (10 = salt rounds)
+  // Şifreyi hashle (10 salt rounds)
   const passwordHash = await bcrypt.hash(sifre, 10);
 
   const sonuc = db
@@ -38,40 +52,36 @@ router.post("/register", async (req, res) => {
 
   res.status(201).json({
     mesaj: "Kayıt başarılı!",
-    kullanici: {
-      id: Number(sonuc.lastInsertRowid),
-      ad: ad.trim(),
-      email: temizEmail,
-    },
+    kullaniciId: Number(sonuc.lastInsertRowid),
   });
 });
 
-// 2. GİRİŞ YAP (POST /api/auth/login)
-router.post("/login", async (req, res) => {
+// 2. GİRİŞ YAP (POST /api/auth/login) - Rate Limit korumalı
+router.post("/login", loginLimiter, async (req, res) => {
   const { email, sifre } = req.body || {};
 
-  if (!email || !sifre) {
+  if (!email || !email.trim() || !sifre) {
     return res.status(400).json({ hata: "E-posta ve şifre zorunludur!" });
   }
 
   const temizEmail = email.trim().toLowerCase();
-  const user = db
+
+  const kullanici = db
     .prepare("SELECT * FROM users WHERE email = ?")
     .get(temizEmail);
 
-  // Güvenlik: Kullanıcı yoksa da şifre yanlışsa da aynı genel mesajı ver
-  if (!user) {
+  if (!kullanici) {
     return res.status(401).json({ hata: "E-posta veya şifre hatalı!" });
   }
 
-  const sifreDogruMu = await bcrypt.compare(sifre, user.password_hash);
+  const sifreDogruMu = await bcrypt.compare(sifre, kullanici.password_hash);
   if (!sifreDogruMu) {
     return res.status(401).json({ hata: "E-posta veya şifre hatalı!" });
   }
 
-  // 1 saat geçerli JWT üret
+  // 1 saat geçerli JWT token üret
   const token = jwt.sign(
-    { id: user.id, email: user.email, ad: user.ad },
+    { id: kullanici.id, email: kullanici.email },
     process.env.JWT_SECRET,
     { expiresIn: "1h" },
   );
@@ -79,21 +89,20 @@ router.post("/login", async (req, res) => {
   res.json({
     mesaj: "Giriş başarılı!",
     token,
-    kullanici: { id: user.id, ad: user.ad, email: user.email },
   });
 });
 
-// 3. KORUMALI ROTA: Kendi Profilimi Getir (GET /api/auth/me)
+// 3. KORUMALI PROFİL (GET /api/auth/me)
 router.get("/me", authMiddleware, (req, res) => {
-  const user = db
+  const kullanici = db
     .prepare("SELECT id, ad, email, created_at FROM users WHERE id = ?")
     .get(req.user.id);
 
-  if (!user) {
-    return res.status(404).json({ hata: "Kullanıcı bulunamadı!" });
+  if (!kullanici) {
+    return res.status(404).json({ hata: "Kullanıcı bulunamadı." });
   }
 
-  res.json({ kullanici: user });
+  res.json({ kullanici });
 });
 
 // 4. ŞİFRE DEĞİŞTİR (PUT /api/auth/sifre) - Korumalı
@@ -112,7 +121,6 @@ router.put("/sifre", authMiddleware, async (req, res) => {
       .json({ hata: "Yeni şifre en az 6 karakter olmalıdır!" });
   }
 
-  // Kullanıcının mevcut hashlenmiş şifresini çek
   const kullanici = db
     .prepare("SELECT id, password_hash FROM users WHERE id = ?")
     .get(req.user.id);
@@ -121,7 +129,6 @@ router.put("/sifre", authMiddleware, async (req, res) => {
     return res.status(404).json({ hata: "Kullanıcı bulunamadı." });
   }
 
-  // Mevcut şifre doğru mu?
   const sifreDogruMu = await bcrypt.compare(
     mevcutSifre,
     kullanici.password_hash,
@@ -130,7 +137,6 @@ router.put("/sifre", authMiddleware, async (req, res) => {
     return res.status(401).json({ hata: "Mevcut şifreniz yanlış!" });
   }
 
-  // Yeni şifreyi hashle ve güncelle
   const yeniHash = await bcrypt.hash(yeniSifre, 10);
   db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
     yeniHash,
