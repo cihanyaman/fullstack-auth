@@ -1,68 +1,98 @@
-# Full-Stack Auth & Personal Notes App (`fullstack-auth`)
+# Not Defteri — Full-Stack Auth & Notes Uygulaması (`fullstack-auth`)
 
-Node.js, Express.js, yerleşik SQLite (`node:sqlite`) ve Vanilla JavaScript ile geliştirilmiş; modern güvenlik katmanlarına, çift token (Access/Refresh) kimlik doğrulama mimarisine, Zod veri doğrulamasına ve ilişkisel veritabanı tasarımına sahip tam kapsamlı bir **Kimlik Doğrulama & Kişisel Not Yönetimi** uygulaması.
-
----
-
-## Öne Çıkan Özellikler
-
-### Kimlik Doğrulama & Güvenlik
-
-- **Çift Token (Dual Token) Mimarisi:** Kısa ömürlü `accessToken` (15 dk) ve veritabanında saklanan uzun ömürlü `refreshToken` (7 gün) ile güvenli oturum yönetimi.
-- **Sunucu Taraflı Oturum İptali:** `POST /api/auth/logout` ile `refresh_tokens` tablosundan token silme.
-- **Güvenlik Başlıkları (`helmet`):** HTTP yanıtlarında XSS, Clickjacking ve bilgi sızdırmaya karşı otomatik güvenlik başlıkları.
-- **Brute-Force Koruması (`express-rate-limit`):** `/api/auth/login` rotasında IP başına 15 dakikada maksimum 5 deneme sınırı.
-- **Merkezi Veri Doğrulama (`zod`):** Tüm istek gövdeleri (`req.body`) özel `validate` middleware'i ve şemalarla rota çalışmadan önce doğrulanır ve temizlenir (`.trim()`, `.toLowerCase()`).
-- **Şifreleme & Hesap Yönetimi:** `bcryptjs` ile şifre hashleme, korumalı şifre güncelleme (`PUT /api/auth/sifre`) ve `ON DELETE CASCADE` destekli hesap silme (`DELETE /api/auth/me`).
-
-### Not Yönetimi & İlişkisel Veritabanı
-
-- **İlişkisel SQLite Şeması (`PRAGMA foreign_keys = ON`):** `users`, `notlar`, `etiketler`, `not_etiketleri` (Many-to-Many) ve `refresh_tokens` tabloları.
-- **Many-to-Many Etiket Sistemi:** Kullanıcıya özel etiket oluşturma, nota birden fazla etiket bağlama ve `?etiket=` parametresiyle filtreleme.
-- **Kategori Filtreleme & Sabitleme (Pin):** `Genel`, `İş`, `Okul`, `Kişisel` kategorileri ve notları en üste sabitleme (`PATCH /api/notlar/:id/pin`).
-- **Çöp Kutusu (Soft Delete):** Silinen notlar `deleted_at` alanı ile çöp kutusuna taşınır; geri yüklenebilir (`PATCH /geri-yukle`) veya kalıcı olarak silinebilir (`DELETE /kalici`).
-
-### Arayüz (Frontend)
-
-- **3 Sütunlu Dashboard Düzeni:** Solda profil bilgileri, ortada not ekleme/düzenleme formu, sağda filtrelenebilir not listesi.
-- **Karanlık Mod (Dark Mode):** `localStorage` destekli kalıcı tema seçimi.
-- **Tıklanabilir Etiket Rozetleri & Dinamik Filtre Çubuğu:** Not kartlarındaki etiketlere tıklayarak anında filtreleme.
+Node.js (v22 yerleşik SQLite), Express.js ve Vanilla JavaScript ile geliştirilmiş; **Çift Token (Access/Refresh) kimlik doğrulama**, **Many-to-Many etiketleme**, **Çöp Kutusu (Soft Delete)** ve **Şifremi Unuttum** akışlarına sahip modüler bir full-stack web uygulaması.
 
 ---
 
-## Kullanılan Teknolojiler
+## 🚀 Öne Çıkan Özellikler
 
-- **Backend:** Node.js (v22+), Express.js, `node:sqlite` (`DatabaseSync`)
-- **Güvenlik & Doğrulama:** `jsonwebtoken`, `bcryptjs`, `helmet`, `express-rate-limit`, `zod`, `dotenv`, `cors`
-- **Frontend:** HTML5, CSS3 (CSS Variables & Grid), Vanilla JavaScript (Fetch API)
+### 🔐 Kimlik Doğrulama & Güvenlik
+
+- **Çift Token Mimarisi (Dual-Token):** Kısa ömürlü `accessToken` (15 dk) ve veritabanında takip edilen `refreshToken` (7 gün).
+- **Otomatik Token Yenileme:** Arayüzde `yetkiliFetch` yardımcısı ile `401` alındığında sessizce yeni `accessToken` üretilir.
+- **Sunucu Taraflı Oturum İptali:** Çıkış yapıldığında `refresh_tokens` tablosundaki kayıt silinir.
+- **Şifremi Unuttum & Sıfırlama:** Node.js yerleşik `crypto` modülüyle üretilen, tek kullanımlık ve **15 dakika** geçerli sıfırlama tokenları (`password_resets`). Şifre sıfırlandığında tüm aktif oturumlar otomatik sonlandırılır.
+- **Brute-Force Koruması:** `express-rate-limit` ile `/api/auth/login` rotasında 15 dakikada maksimum 5 deneme sınırı.
+- **HTTP Güvenlik Başlıkları:** `helmet` entegrasyonu.
+- **Merkezi Veri Doğrulama:** `zod` şemaları (`validation/schemas.js`) ve özel `validate` middleware'i.
+- **Güvenli Parola Saklama:** `bcryptjs` ile tuzlanmış (salted) parola hashleme (`password_hash`).
+
+### 📝 Not Yönetimi & İlişkisel Veritabanı
+
+- **İlişkisel Şema (`node:sqlite`):** `PRAGMA foreign_keys = ON;` ve `ON DELETE CASCADE` ile kullanıcı silindiğinde tüm not, etiket ve token verileri otomatik temizlenir.
+- **Tam CRUD & Sabitleme:** Not ekleme, düzenleme, sabitleme (`PATCH /api/notlar/:id/pin`) ve zaman damgaları (`created_at`, `updated_at`).
+- **Many-to-Many Etiket Sistemi:** `etiketler` ve `not_etiketleri` ara tablosu ile etiket oluşturma ve `?etiket=` parametresiyle filtreleme.
+- **Kategori Filtreleme:** Genel, İş, Okul, Kişisel kategorileri.
+- **Çöp Kutusu (Soft Delete):** Silinen notlar `deleted_at` ile işaretlenerek çöp kutusuna taşınır; tek tıkla geri yüklenebilir veya kalıcı olarak silinebilir.
+
+### 🎨 Modern Arayüz (Frontend)
+
+- **Split Layout Giriş/Kayıt Ekranı:** Hareketli arka plan ışıkları, özellik tanıtım kartları ve şifre göster/gizle butonları.
+- **3 Sütunlu Dashboard:** Sol sütunda baş harfli profil avatarı ve canlı istatistik sayaçları, orta sütunda not editörü, sağ sütunda filtreler ve not listesi.
+- **Dark Mode & Glassmorphism:** `localStorage` destekli koyu/açık tema geçişi.
 
 ---
 
-## Proje Yapısı
+## 🛠️ Teknoloji Yığını
 
-```text
-fullstack-auth/
-├── middleware/
-│   ├── auth.js          # JWT accessToken doğrulama middleware'i
-│   └── validate.js      # Zod doğrulama middleware'i
-├── routes/
-│   ├── auth.js          # Kayıt, giriş, refresh, logout, profil, şifre ve hesap silme
-│   └── notlar.js        # Not CRUD, pin, çöp kutusu ve etiket rotaları
-├── validation/
-│   └── schemas.js       # Zod veri doğrulama şemaları
-├── db.js                # SQLite bağlantısı ve tablo tanımları
-├── server.js            # Express sunucu ve middleware yapılandırması
-├── index.html           # Giriş ekranı ve 3 sütunlu dashboard arayüzü
-├── style.css            # Açık/Koyu tema ve responsive stiller
-├── app.js               # Frontend API entegrasyonu ve DOM yönetimi
-├── .env.example         # Örnek ortam değişkenleri
-├── .gitignore
-└── package.json
+- **Backend:** Node.js (v22.11+), Express.js, `node:sqlite` (`DatabaseSync`), `bcryptjs`, `jsonwebtoken`, `dotenv`, `helmet`, `express-rate-limit`, `zod`, `crypto`
+- **Frontend:** HTML5, CSS3 (Glassmorphism & Responsive Grid), Vanilla JavaScript
 
-## Kurulum ve Çalıştırma
+---
 
-Projeyi bilgisayarınızda çalıştırmak için Node.js v22+ gerekir:
+## 🗄️ Veritabanı Tabloları
 
-git clone [https://github.com/cihanyaman/fullstack-auth.git](https://github.com/cihanyaman/fullstack-auth.git)
-cd fullstack-auth
+| Tablo Adı         | Açıklama                                                                 |
+| :---------------- | :----------------------------------------------------------------------- |
+| `users`           | Kullanıcı bilgileri (`id`, `ad`, `email`, `password_hash`, `created_at`) |
+| `notlar`          | Kullanıcılara bağlı notlar (`is_pinned`, `kategori`, `deleted_at`)       |
+| `etiketler`       | Kullanıcıya özel benzersiz etiketler (`UNIQUE(user_id, ad)`)             |
+| `not_etiketleri`  | Notlar ve etiketler arasında **Many-to-Many** ara tablo                  |
+| `refresh_tokens`  | Aktif oturumların 7 günlük refresh token kayıtları                       |
+| `password_resets` | Tek kullanımlık, 15 dakika geçerli şifre sıfırlama tokenları             |
+
+---
+
+## 📡 API Uç Noktaları (Endpoints)
+
+### Auth (`/api/auth`)
+
+| Metot    | Yol                | Açıklama                                        | Yetki        |
+| :------- | :----------------- | :---------------------------------------------- | :----------- |
+| `POST`   | `/register`        | Yeni kullanıcı kaydı                            | Açık         |
+| `POST`   | `/login`           | Giriş yap (Rate Limit korumalı)                 | Açık         |
+| `POST`   | `/refresh`         | Refresh token ile yeni Access token al          | Açık         |
+| `POST`   | `/logout`          | Oturumu kapat ve refresh token'ı sil            | Açık         |
+| `GET`    | `/me`              | Aktif kullanıcı profil bilgilerini getir        | Bearer Token |
+| `PUT`    | `/sifre`           | Mevcut şifreyi doğrula ve güncelle              | Bearer Token |
+| `DELETE` | `/me`              | Hesabı ve tüm ilişkili verileri sil             | Bearer Token |
+| `POST`   | `/sifremi-unuttum` | Sıfırlama token'ı üret (Lokal: terminale yazar) | Açık         |
+| `POST`   | `/sifre-sifirla`   | Token ile yeni şifre belirle                    | Açık         |
+
+### Notlar (`/api/notlar`)
+
+| Metot    | Yol               | Açıklama                                            | Yetki        |
+| :------- | :---------------- | :-------------------------------------------------- | :----------- |
+| `GET`    | `/`               | Notları listele (`?kategori=`, `?etiket=` destekli) | Bearer Token |
+| `GET`    | `/etiketler`      | Kullanıcının tüm etiketlerini listele               | Bearer Token |
+| `GET`    | `/cop`            | Çöp kutusundaki notları listele                     | Bearer Token |
+| `POST`   | `/`               | Yeni not ve etiket ekle                             | Bearer Token |
+| `PUT`    | `/:id`            | Notu ve etiketlerini güncelle                       | Bearer Token |
+| `PATCH`  | `/:id/pin`        | Notu sabitle / sabitini kaldır                      | Bearer Token |
+| `DELETE` | `/:id`            | Notu çöp kutusuna taşı (Soft Delete)                | Bearer Token |
+| `PATCH`  | `/:id/geri-yukle` | Çöp kutusundan geri yükle                           | Bearer Token |
+| `DELETE` | `/:id/kalici`     | Notu kalıcı olarak sil                              | Bearer Token |
+
+---
+
+## ⚙️ Kurulum ve Çalıştırma
+
+1. **Depoyu klonla ve dizine gir:**
+   ```bash
+   git clone [https://github.com/cihanyaman/fullstack-auth.git](https://github.com/cihanyaman/fullstack-auth.git)
+   cd fullstack-auth
+   ```
+
+```
+
 ```
