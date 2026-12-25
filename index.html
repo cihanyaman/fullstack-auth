@@ -91,6 +91,12 @@
               rows="3"
               placeholder="Not içeriği (isteğe bağlı)..."
             ></textarea>
+            <select id="notKategori" class="kategori-select">
+              <option value="Genel">Genel</option>
+              <option value="İş">İş</option>
+              <option value="Okul">Okul</option>
+              <option value="Kişisel">Kişisel</option>
+            </select>
             <div class="not-form-butonlar">
               <button id="notSubmitBtn" class="btn-ana" type="submit">
                 Not Ekle
@@ -100,6 +106,32 @@
               </button>
             </div>
           </form>
+
+          <!-- Kategori Filtre Butonları -->
+          <div class="kategori-filtreleri" id="kategoriFiltreleri">
+            <button type="button" class="filtre-btn aktif" data-kategori="Tümü">
+              Tümü
+            </button>
+            <button type="button" class="filtre-btn" data-kategori="Genel">
+              Genel
+            </button>
+            <button type="button" class="filtre-btn" data-kategori="İş">
+              İş
+            </button>
+            <button type="button" class="filtre-btn" data-kategori="Okul">
+              Okul
+            </button>
+            <button type="button" class="filtre-btn" data-kategori="Kişisel">
+              Kişisel
+            </button>
+            <button
+              type="button"
+              class="filtre-btn cop-btn"
+              data-kategori="Çöp Kutusu"
+            >
+              🗑️ Çöp Kutusu
+            </button>
+          </div>
 
           <p id="notMesaj" class="mesaj"></p>
           <div id="notListesi" class="not-listesi"></div>

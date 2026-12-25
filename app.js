@@ -29,24 +29,14 @@ const cikisBtn = document.getElementById("cikisBtn");
 const notForm = document.getElementById("notForm");
 const notListesi = document.getElementById("notListesi");
 const notMesaj = document.getElementById("notMesaj");
-
 const notSubmitBtn = document.getElementById("notSubmitBtn");
 const notIptalBtn = document.getElementById("notIptalBtn");
+const notKategori = document.getElementById("notKategori");
+const filtreButonlari = document.querySelectorAll(".filtre-btn");
 
-// Hangi notun düzenlendiğini takip eder (null = yeni not ekleme modu)
+// Durum Değişkenleri
 let duzenlenenNotId = null;
-
-function duzenlemeModunuSifirla() {
-  duzenlenenNotId = null;
-  notForm.reset();
-  notSubmitBtn.textContent = "Not Ekle";
-  notIptalBtn.classList.add("gizli");
-}
-
-notIptalBtn.addEventListener("click", () => {
-  duzenlemeModunuSifirla();
-  notMesajGoster("");
-});
+let seciliFiltre = "Tümü";
 
 function mesajGoster(metin, tip = "hata") {
   mesajP.textContent = metin;
@@ -57,6 +47,29 @@ function notMesajGoster(metin, tip = "hata") {
   notMesaj.textContent = metin;
   notMesaj.className = `mesaj ${tip}`;
 }
+
+function duzenlemeModunuSifirla() {
+  duzenlenenNotId = null;
+  notForm.reset();
+  notKategori.value = "Genel";
+  notSubmitBtn.textContent = "Not Ekle";
+  notIptalBtn.classList.add("gizli");
+}
+
+notIptalBtn.addEventListener("click", () => {
+  duzenlemeModunuSifirla();
+  notMesajGoster("");
+});
+
+// Kategori Filtre Butonları
+filtreButonlari.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    filtreButonlari.forEach((b) => b.classList.remove("aktif"));
+    btn.classList.add("aktif");
+    seciliFiltre = btn.dataset.kategori;
+    notlariYukle();
+  });
+});
 
 // Sekme geçişleri
 tabGiris.addEventListener("click", () => {
@@ -173,21 +186,28 @@ async function profiliYukle() {
 // 4. ÇIKIŞ YAP
 cikisBtn.addEventListener("click", () => {
   localStorage.removeItem("token");
+  duzenlemeModunuSifirla();
   notListesi.innerHTML = "";
   notMesajGoster("");
   profilAlani.classList.add("gizli");
   authAlani.classList.remove("gizli");
   mesajGoster("Çıkış yapıldı.", "basari");
-  duzenlemeModunuSifirla();
 });
 
-// 5. KULLANICININ KENDİ NOTLARINI GETİR (GET /api/notlar)
+// 5. NOTLARI VEYA ÇÖP KUTUSUNU GETİR
 async function notlariYukle() {
   const token = localStorage.getItem("token");
   if (!token) return;
 
+  const copModunda = seciliFiltre === "Çöp Kutusu";
+  const url = copModunda
+    ? `${NOTLAR_URL}/cop`
+    : seciliFiltre !== "Tümü"
+      ? `${NOTLAR_URL}?kategori=${encodeURIComponent(seciliFiltre)}`
+      : NOTLAR_URL;
+
   try {
-    const cevap = await fetch(NOTLAR_URL, {
+    const cevap = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` },
     });
 
@@ -199,16 +219,38 @@ async function notlariYukle() {
     notListesi.innerHTML = "";
 
     if (notlar.length === 0) {
-      notListesi.innerHTML = '<p class="bos-not">Henüz hiç notun yok.</p>';
+      notListesi.innerHTML = copModunda
+        ? '<p class="bos-not">Çöp kutusu boş.</p>'
+        : '<p class="bos-not">Bu kategoride henüz notun yok.</p>';
       return;
     }
 
     notlar.forEach((not) => {
       const kart = document.createElement("div");
-      kart.className = "not-karti";
+      kart.className = copModunda
+        ? "not-karti cop-karti"
+        : not.is_pinned
+          ? "not-karti sabitli"
+          : "not-karti";
 
       const icerikKutusu = document.createElement("div");
       icerikKutusu.className = "not-icerik-kutusu";
+
+      // Üst rozetler
+      const etiketler = document.createElement("div");
+      etiketler.className = "not-ust-etiketler";
+
+      const kategoriRozet = document.createElement("span");
+      kategoriRozet.className = "kategori-rozet";
+      kategoriRozet.textContent = not.kategori || "Genel";
+      etiketler.appendChild(kategoriRozet);
+
+      if (!copModunda && not.is_pinned) {
+        const pinRozet = document.createElement("span");
+        pinRozet.className = "pin-rozet";
+        pinRozet.textContent = "📌 Sabitlendi";
+        etiketler.appendChild(pinRozet);
+      }
 
       const baslikEl = document.createElement("h4");
       baslikEl.textContent = not.baslik;
@@ -216,64 +258,94 @@ async function notlariYukle() {
       const icerikEl = document.createElement("p");
       icerikEl.textContent = not.icerik || "";
 
-      icerikKutusu.append(baslikEl, icerikEl);
-
       const tarihEl = document.createElement("small");
       tarihEl.className = "not-tarih";
 
-      const eklenme = new Date(not.created_at + "Z").toLocaleString("tr-TR", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-
-      let tarihMetni = `Eklendi: ${eklenme}`;
-
-      // Eğer not sonradan düzenlendiyse güncelleme tarihini de göster
-      if (not.updated_at && not.updated_at !== not.created_at) {
-        const guncellenme = new Date(not.updated_at + "Z").toLocaleString(
-          "tr-TR",
-          {
-            day: "2-digit",
-            month: "2-digit",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          },
-        );
-        tarihMetni += ` • Güncellendi: ${guncellenme}`;
+      if (copModunda && not.deleted_at) {
+        const silinme = new Date(not.deleted_at + "Z").toLocaleString("tr-TR", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        tarihEl.textContent = `Çöpe taşındı: ${silinme}`;
+      } else {
+        const eklenme = new Date(not.created_at + "Z").toLocaleString("tr-TR", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        let tarihMetni = `Eklendi: ${eklenme}`;
+        if (not.updated_at && not.updated_at !== not.created_at) {
+          const guncellenme = new Date(not.updated_at + "Z").toLocaleString(
+            "tr-TR",
+            {
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            },
+          );
+          tarihMetni += ` • Güncellendi: ${guncellenme}`;
+        }
+        tarihEl.textContent = tarihMetni;
       }
 
-      tarihEl.textContent = tarihMetni;
-      icerikKutusu.append(baslikEl, icerikEl, tarihEl);
+      icerikKutusu.append(etiketler, baslikEl, icerikEl, tarihEl);
 
-      // Aksiyon butonları (Düzenle + Sil)
+      // Aksiyon butonları
       const aksiyonlar = document.createElement("div");
       aksiyonlar.className = "not-aksiyonlar";
 
-      const duzenleBtn = document.createElement("button");
-      duzenleBtn.className = "btn-not-duzenle";
-      duzenleBtn.type = "button";
-      duzenleBtn.textContent = "Düzenle";
-      duzenleBtn.addEventListener("click", () => {
-        duzenlenenNotId = not.id;
-        document.getElementById("notBaslik").value = not.baslik;
-        document.getElementById("notIcerik").value = not.icerik || "";
-        notSubmitBtn.textContent = "Güncelle";
-        notIptalBtn.classList.remove("gizli");
-        notMesajGoster("");
-        document.getElementById("notBaslik").focus();
-      });
+      if (copModunda) {
+        const geriYukleBtn = document.createElement("button");
+        geriYukleBtn.className = "btn-not-geri-yukle";
+        geriYukleBtn.type = "button";
+        geriYukleBtn.textContent = "Geri Yükle";
+        geriYukleBtn.addEventListener("click", () => notGeriYukle(not.id));
 
-      const silBtn = document.createElement("button");
-      silBtn.className = "btn-not-sil";
-      silBtn.type = "button";
-      silBtn.textContent = "Sil";
-      silBtn.addEventListener("click", () => notSil(not.id));
+        const kaliciSilBtn = document.createElement("button");
+        kaliciSilBtn.className = "btn-not-sil";
+        kaliciSilBtn.type = "button";
+        kaliciSilBtn.textContent = "Kalıcı Sil";
+        kaliciSilBtn.addEventListener("click", () => notKaliciSil(not.id));
 
-      aksiyonlar.append(duzenleBtn, silBtn);
+        aksiyonlar.append(geriYukleBtn, kaliciSilBtn);
+      } else {
+        const pinBtn = document.createElement("button");
+        pinBtn.className = "btn-not-pin";
+        pinBtn.type = "button";
+        pinBtn.textContent = not.is_pinned ? "Kaldır" : "Sabitle";
+        pinBtn.addEventListener("click", () => notPinle(not.id));
+
+        const duzenleBtn = document.createElement("button");
+        duzenleBtn.className = "btn-not-duzenle";
+        duzenleBtn.type = "button";
+        duzenleBtn.textContent = "Düzenle";
+        duzenleBtn.addEventListener("click", () => {
+          duzenlenenNotId = not.id;
+          document.getElementById("notBaslik").value = not.baslik;
+          document.getElementById("notIcerik").value = not.icerik || "";
+          notKategori.value = not.kategori || "Genel";
+          notSubmitBtn.textContent = "Güncelle";
+          notIptalBtn.classList.remove("gizli");
+          notMesajGoster("");
+          document.getElementById("notBaslik").focus();
+        });
+
+        const silBtn = document.createElement("button");
+        silBtn.className = "btn-not-sil";
+        silBtn.type = "button";
+        silBtn.textContent = "Sil";
+        silBtn.addEventListener("click", () => notSil(not.id));
+
+        aksiyonlar.append(pinBtn, duzenleBtn, silBtn);
+      }
+
       kart.append(icerikKutusu, aksiyonlar);
       notListesi.appendChild(kart);
     });
@@ -290,6 +362,7 @@ notForm.addEventListener("submit", async (e) => {
   const token = localStorage.getItem("token");
   const baslik = document.getElementById("notBaslik").value.trim();
   const icerik = document.getElementById("notIcerik").value.trim();
+  const kategori = notKategori.value;
 
   const duzenlemeModunda = duzenlenenNotId !== null;
   const url = duzenlemeModunda
@@ -304,7 +377,7 @@ notForm.addEventListener("submit", async (e) => {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ baslik, icerik }),
+      body: JSON.stringify({ baslik, icerik, kategori }),
     });
 
     const veri = await cevap.json();
@@ -326,7 +399,29 @@ notForm.addEventListener("submit", async (e) => {
   }
 });
 
-// 7. NOT SİL (DELETE /api/notlar/:id)
+// 7. NOT SABİTLE / KALDIR (PATCH /api/notlar/:id/pin)
+async function notPinle(id) {
+  const token = localStorage.getItem("token");
+  notMesajGoster("");
+
+  try {
+    const cevap = await fetch(`${NOTLAR_URL}/${id}/pin`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    const veri = await cevap.json();
+    if (!cevap.ok) {
+      return notMesajGoster(veri.hata || "İşlem başarısız.");
+    }
+
+    notlariYukle();
+  } catch {
+    notMesajGoster("Sunucuya bağlanılamadı.");
+  }
+}
+
+// 8. NOT SİL (DELETE /api/notlar/:id)
 async function notSil(id) {
   const token = localStorage.getItem("token");
   notMesajGoster("");
@@ -342,6 +437,52 @@ async function notSil(id) {
       return notMesajGoster(veri.hata || "Not silinemedi.");
     }
 
+    notlariYukle();
+  } catch {
+    notMesajGoster("Sunucuya bağlanılamadı.");
+  }
+}
+
+// 9. ÇÖP KUTUSUNDAN GERİ YÜKLE (PATCH /api/notlar/:id/geri-yukle)
+async function notGeriYukle(id) {
+  const token = localStorage.getItem("token");
+  notMesajGoster("");
+
+  try {
+    const cevap = await fetch(`${NOTLAR_URL}/${id}/geri-yukle`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    const veri = await cevap.json();
+    if (!cevap.ok) {
+      return notMesajGoster(veri.hata || "Not geri yüklenemedi.");
+    }
+
+    notMesajGoster("Not geri yüklendi!", "basari");
+    notlariYukle();
+  } catch {
+    notMesajGoster("Sunucuya bağlanılamadı.");
+  }
+}
+
+// 10. KALICI OLARAK SİL (DELETE /api/notlar/:id/kalici)
+async function notKaliciSil(id) {
+  const token = localStorage.getItem("token");
+  notMesajGoster("");
+
+  try {
+    const cevap = await fetch(`${NOTLAR_URL}/${id}/kalici`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    const veri = await cevap.json();
+    if (!cevap.ok) {
+      return notMesajGoster(veri.hata || "Not kalıcı olarak silinemedi.");
+    }
+
+    notMesajGoster("Not kalıcı olarak silindi.", "basari");
     notlariYukle();
   } catch {
     notMesajGoster("Sunucuya bağlanılamadı.");

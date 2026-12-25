@@ -24,10 +24,30 @@ db.exec(`
     user_id INTEGER NOT NULL,
     baslik TEXT NOT NULL,
     icerik TEXT DEFAULT '',
+    kategori TEXT DEFAULT 'Genel',
+    is_pinned INTEGER DEFAULT 0,
+    deleted_at TEXT DEFAULT NULL,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   )
 `);
+
+// Mevcut auth.db için güvenli sütun ekleme (Migration)
+const sutunlar = db
+  .prepare("PRAGMA table_info(notlar)")
+  .all()
+  .map((s) => s.name);
+
+if (!sutunlar.includes("kategori")) {
+  db.exec("ALTER TABLE notlar ADD COLUMN kategori TEXT DEFAULT 'Genel'");
+}
+if (!sutunlar.includes("is_pinned")) {
+  db.exec("ALTER TABLE notlar ADD COLUMN is_pinned INTEGER DEFAULT 0");
+}
+
+if (!sutunlar.includes("deleted_at")) {
+  db.exec("ALTER TABLE notlar ADD COLUMN deleted_at TEXT DEFAULT NULL");
+}
 
 module.exports = db;
