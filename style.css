@@ -358,3 +358,57 @@ textarea:focus {
   color: var(--text-muted);
   padding: 12px 0;
 }
+
+/* Not Formu Buton Grubu */
+.not-form-butonlar {
+  display: flex;
+  gap: 10px;
+}
+
+.btn-iptal {
+  padding: 14px 20px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--tab-bg);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.btn-iptal:hover {
+  background: var(--border);
+}
+
+/* Kart İçindeki Aksiyon Butonları */
+.not-aksiyonlar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-not-duzenle {
+  background: var(--primary);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-not-duzenle:hover {
+  background: var(--primary-hover);
+}
+
+/* Not Tarih Bilgisi */
+.not-tarih {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+  opacity: 0.85;
+}

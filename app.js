@@ -30,6 +30,24 @@ const notForm = document.getElementById("notForm");
 const notListesi = document.getElementById("notListesi");
 const notMesaj = document.getElementById("notMesaj");
 
+const notSubmitBtn = document.getElementById("notSubmitBtn");
+const notIptalBtn = document.getElementById("notIptalBtn");
+
+// Hangi notun düzenlendiğini takip eder (null = yeni not ekleme modu)
+let duzenlenenNotId = null;
+
+function duzenlemeModunuSifirla() {
+  duzenlenenNotId = null;
+  notForm.reset();
+  notSubmitBtn.textContent = "Not Ekle";
+  notIptalBtn.classList.add("gizli");
+}
+
+notIptalBtn.addEventListener("click", () => {
+  duzenlemeModunuSifirla();
+  notMesajGoster("");
+});
+
 function mesajGoster(metin, tip = "hata") {
   mesajP.textContent = metin;
   mesajP.className = `mesaj ${tip}`;
@@ -160,6 +178,7 @@ cikisBtn.addEventListener("click", () => {
   profilAlani.classList.add("gizli");
   authAlani.classList.remove("gizli");
   mesajGoster("Çıkış yapıldı.", "basari");
+  duzenlemeModunuSifirla();
 });
 
 // 5. KULLANICININ KENDİ NOTLARINI GETİR (GET /api/notlar)
@@ -199,13 +218,63 @@ async function notlariYukle() {
 
       icerikKutusu.append(baslikEl, icerikEl);
 
+      const tarihEl = document.createElement("small");
+      tarihEl.className = "not-tarih";
+
+      const eklenme = new Date(not.created_at + "Z").toLocaleString("tr-TR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+
+      let tarihMetni = `Eklendi: ${eklenme}`;
+
+      // Eğer not sonradan düzenlendiyse güncelleme tarihini de göster
+      if (not.updated_at && not.updated_at !== not.created_at) {
+        const guncellenme = new Date(not.updated_at + "Z").toLocaleString(
+          "tr-TR",
+          {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          },
+        );
+        tarihMetni += ` • Güncellendi: ${guncellenme}`;
+      }
+
+      tarihEl.textContent = tarihMetni;
+      icerikKutusu.append(baslikEl, icerikEl, tarihEl);
+
+      // Aksiyon butonları (Düzenle + Sil)
+      const aksiyonlar = document.createElement("div");
+      aksiyonlar.className = "not-aksiyonlar";
+
+      const duzenleBtn = document.createElement("button");
+      duzenleBtn.className = "btn-not-duzenle";
+      duzenleBtn.type = "button";
+      duzenleBtn.textContent = "Düzenle";
+      duzenleBtn.addEventListener("click", () => {
+        duzenlenenNotId = not.id;
+        document.getElementById("notBaslik").value = not.baslik;
+        document.getElementById("notIcerik").value = not.icerik || "";
+        notSubmitBtn.textContent = "Güncelle";
+        notIptalBtn.classList.remove("gizli");
+        notMesajGoster("");
+        document.getElementById("notBaslik").focus();
+      });
+
       const silBtn = document.createElement("button");
       silBtn.className = "btn-not-sil";
       silBtn.type = "button";
       silBtn.textContent = "Sil";
       silBtn.addEventListener("click", () => notSil(not.id));
 
-      kart.append(icerikKutusu, silBtn);
+      aksiyonlar.append(duzenleBtn, silBtn);
+      kart.append(icerikKutusu, aksiyonlar);
       notListesi.appendChild(kart);
     });
   } catch {
@@ -213,7 +282,7 @@ async function notlariYukle() {
   }
 }
 
-// 6. YENİ NOT EKLE (POST /api/notlar)
+// 6. YENİ NOT EKLE (POST) VEYA GÜNCELLE (PUT)
 notForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   notMesajGoster("");
@@ -222,9 +291,15 @@ notForm.addEventListener("submit", async (e) => {
   const baslik = document.getElementById("notBaslik").value.trim();
   const icerik = document.getElementById("notIcerik").value.trim();
 
+  const duzenlemeModunda = duzenlenenNotId !== null;
+  const url = duzenlemeModunda
+    ? `${NOTLAR_URL}/${duzenlenenNotId}`
+    : NOTLAR_URL;
+  const method = duzenlemeModunda ? "PUT" : "POST";
+
   try {
-    const cevap = await fetch(NOTLAR_URL, {
-      method: "POST",
+    const cevap = await fetch(url, {
+      method,
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
@@ -234,11 +309,17 @@ notForm.addEventListener("submit", async (e) => {
 
     const veri = await cevap.json();
     if (!cevap.ok) {
-      return notMesajGoster(veri.hata || "Not eklenemedi.");
+      return notMesajGoster(
+        veri.hata ||
+          (duzenlemeModunda ? "Not güncellenemedi." : "Not eklenemedi."),
+      );
     }
 
-    notForm.reset();
-    notMesajGoster("Not eklendi!", "basari");
+    duzenlemeModunuSifirla();
+    notMesajGoster(
+      duzenlemeModunda ? "Not güncellendi!" : "Not eklendi!",
+      "basari",
+    );
     notlariYukle();
   } catch {
     notMesajGoster("Sunucuya bağlanılamadı.");
