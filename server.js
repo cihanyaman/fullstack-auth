@@ -6,10 +6,32 @@ const authRouter = require("./routes/auth");
 const notlarRouter = require("./routes/notlar");
 
 const app = express();
+
+// Reverse proxy (Render, Railway, Nginx vb.) arkasında gerçek kullanıcı IP'sini almak için
+app.set("trust proxy", 1);
+
 const PORT = process.env.PORT || 3000;
 
 app.use(helmet());
-app.use(cors());
+const izinliKaynaklar = [
+  process.env.FRONTEND_URL,
+  "http://127.0.0.1:5500",
+  "http://localhost:5500",
+].filter(Boolean);
+
+app.use(
+  cors({
+    origin: function (origin, callback) {
+      // Postman veya sunucu-sunucu isteklerinde origin undefined gelir; onlara izin ver
+      if (!origin || izinliKaynaklar.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("CORS politikası tarafından engellendi."));
+      }
+    },
+    credentials: true,
+  }),
+);
 app.use(express.json());
 app.use(express.static(__dirname));
 

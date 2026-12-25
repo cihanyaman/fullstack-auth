@@ -276,11 +276,13 @@ router.post("/sifremi-unuttum", validate(sifremiUnuttumSchema), (req, res) => {
       "INSERT INTO password_resets (user_id, token, expires_at) VALUES (?, ?, ?)",
     ).run(kullanici.id, resetToken, bitis);
 
-    // Lokal geliştirme ortamında token'ı terminale yazdır
-    console.log("========================================");
-    console.log(`Şifre Sıfırlama Talebi (${kullanici.email})`);
-    console.log(`Sıfırlama Token: ${resetToken}`);
-    console.log("========================================");
+    // Lokal geliştirme ortamında token'ı terminale yazdır, canlıda gizle
+    if (process.env.NODE_ENV !== "production") {
+      console.log("========================================");
+      console.log(`Şifre Sıfırlama Talebi (${kullanici.email})`);
+      console.log(`Sıfırlama Token: ${resetToken}`);
+      console.log("========================================");
+    }
 
     res.json({
       mesaj: "Eğer bu e-posta kayıtlıysa sıfırlama kodu gönderildi.",
@@ -314,11 +316,9 @@ router.post(
       // Süre dolmuş mu kontrol et
       if (new Date(kayit.expires_at).getTime() < Date.now()) {
         db.prepare("DELETE FROM password_resets WHERE id = ?").run(kayit.id);
-        return res
-          .status(400)
-          .json({
-            hata: "Sıfırlama kodunun süresi dolmuş. Tekrar talep edin.",
-          });
+        return res.status(400).json({
+          hata: "Sıfırlama kodunun süresi dolmuş. Tekrar talep edin.",
+        });
       }
 
       // Yeni şifreyi hashle ve güncelle
