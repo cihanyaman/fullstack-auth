@@ -24,6 +24,30 @@ const loginLimiter = rateLimit({
   },
 });
 
+function accessTokenUret(kullanici) {
+  return jwt.sign(
+    { id: kullanici.id, email: kullanici.email },
+    process.env.JWT_SECRET,
+    { expiresIn: "15m" },
+  );
+}
+
+function refreshTokenUret(kullanici) {
+  const token = jwt.sign(
+    { id: kullanici.id },
+    process.env.REFRESH_TOKEN_SECRET,
+    { expiresIn: "7d" },
+  );
+
+  // Veritabanına 7 gün sonrasının bitiş tarihini kaydet
+  const bitis = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  db.prepare(
+    "INSERT INTO refresh_tokens (user_id, token, expires_at) VALUES (?, ?, ?)",
+  ).run(kullanici.id, token, bitis);
+
+  return token;
+}
+
 // 1. KAYIT OL (POST /api/auth/register)
 router.post("/register", validate(registerSchema), async (req, res) => {
   const { ad, email, sifre } = req.body;
@@ -65,16 +89,13 @@ router.post("/login", loginLimiter, validate(loginSchema), async (req, res) => {
     return res.status(401).json({ hata: "E-posta veya şifre hatalı!" });
   }
 
-  // 1 saat geçerli JWT token üret
-  const token = jwt.sign(
-    { id: kullanici.id, email: kullanici.email },
-    process.env.JWT_SECRET,
-    { expiresIn: "1h" },
-  );
+  const accessToken = accessTokenUret(kullanici);
+  const refreshToken = refreshTokenUret(kullanici);
 
   res.json({
     mesaj: "Giriş başarılı!",
-    token,
+    accessToken,
+    refreshToken,
   });
 });
 
@@ -136,6 +157,54 @@ router.delete("/me", authMiddleware, (req, res) => {
   // PRAGMA foreign_keys = ON ve ON DELETE CASCADE sayesinde
   // bu kullanıcıya ait tüm notlar da otomatik silinir!
   res.json({ mesaj: "Hesabınız ve tüm notlarınız kalıcı olarak silindi." });
+});
+
+// 6. TOKEN YENİLE (POST /api/auth/refresh)
+router.post("/refresh", (req, res) => {
+  const { refreshToken } = req.body || {};
+  if (!refreshToken) {
+    return res.status(400).json({ hata: "Refresh token zorunludur." });
+  }
+
+  // Veritabanında kayıtlı mı kontrol et
+  const kayit = db
+    .prepare("SELECT * FROM refresh_tokens WHERE token = ?")
+    .get(refreshToken);
+
+  if (!kayit) {
+    return res
+      .status(403)
+      .json({ hata: "Geçersiz veya iptal edilmiş refresh token." });
+  }
+
+  try {
+    const payload = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET);
+    const kullanici = db
+      .prepare("SELECT id, email FROM users WHERE id = ?")
+      .get(payload.id);
+
+    if (!kullanici) {
+      return res.status(403).json({ hata: "Kullanıcı bulunamadı." });
+    }
+
+    const yeniAccessToken = accessTokenUret(kullanici);
+    res.json({ accessToken: yeniAccessToken });
+  } catch {
+    // Süresi dolmuşsa veritabanından temizle
+    db.prepare("DELETE FROM refresh_tokens WHERE token = ?").run(refreshToken);
+    return res
+      .status(403)
+      .json({ hata: "Refresh token süresi dolmuş, tekrar giriş yapın." });
+  }
+});
+
+// 7. ÇIKIŞ YAP (POST /api/auth/logout) - Refresh token'ı DB'den siler
+router.post("/logout", (req, res) => {
+  const { refreshToken } = req.body || {};
+  if (refreshToken) {
+    db.prepare("DELETE FROM refresh_tokens WHERE token = ?").run(refreshToken);
+  }
+  res.json({ mesaj: "Çıkış yapıldı." });
 });
 
 module.exports = router;

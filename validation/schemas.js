@@ -35,6 +35,10 @@ const notSchema = z.object({
     .enum(["Genel", "İş", "Okul", "Kişisel"])
     .optional()
     .default("Genel"),
+  etiketler: z
+    .array(z.string().trim().toLowerCase().min(1))
+    .optional()
+    .default([]),
 });
 
 module.exports = {

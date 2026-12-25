@@ -50,4 +50,39 @@ if (!sutunlar.includes("deleted_at")) {
   db.exec("ALTER TABLE notlar ADD COLUMN deleted_at TEXT DEFAULT NULL");
 }
 
+// 3. Kullanıcıya özel Etiketler tablosu
+db.exec(`
+  CREATE TABLE IF NOT EXISTS etiketler (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    ad TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, ad),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  )
+`);
+
+// 4. Ara Tablo: Not <-> Etiket (Many-to-Many)
+db.exec(`
+  CREATE TABLE IF NOT EXISTS not_etiketleri (
+    not_id INTEGER NOT NULL,
+    etiket_id INTEGER NOT NULL,
+    PRIMARY KEY (not_id, etiket_id),
+    FOREIGN KEY (not_id) REFERENCES notlar(id) ON DELETE CASCADE,
+    FOREIGN KEY (etiket_id) REFERENCES etiketler(id) ON DELETE CASCADE
+  )
+`);
+
+// 5. Refresh Token Tablosu (Oturum yönetimi ve iptal için)
+db.exec(`
+  CREATE TABLE IF NOT EXISTS refresh_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    token TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  )
+`);
+
 module.exports = db;
