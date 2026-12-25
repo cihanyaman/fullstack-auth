@@ -96,4 +96,61 @@ router.get("/me", authMiddleware, (req, res) => {
   res.json({ kullanici: user });
 });
 
+// 4. ŞİFRE DEĞİŞTİR (PUT /api/auth/sifre) - Korumalı
+router.put("/sifre", authMiddleware, async (req, res) => {
+  const { mevcutSifre, yeniSifre } = req.body || {};
+
+  if (!mevcutSifre || !yeniSifre) {
+    return res
+      .status(400)
+      .json({ hata: "Mevcut şifre ve yeni şifre zorunludur!" });
+  }
+
+  if (yeniSifre.length < 6) {
+    return res
+      .status(400)
+      .json({ hata: "Yeni şifre en az 6 karakter olmalıdır!" });
+  }
+
+  // Kullanıcının mevcut hashlenmiş şifresini çek
+  const kullanici = db
+    .prepare("SELECT id, password_hash FROM users WHERE id = ?")
+    .get(req.user.id);
+
+  if (!kullanici) {
+    return res.status(404).json({ hata: "Kullanıcı bulunamadı." });
+  }
+
+  // Mevcut şifre doğru mu?
+  const sifreDogruMu = await bcrypt.compare(
+    mevcutSifre,
+    kullanici.password_hash,
+  );
+  if (!sifreDogruMu) {
+    return res.status(401).json({ hata: "Mevcut şifreniz yanlış!" });
+  }
+
+  // Yeni şifreyi hashle ve güncelle
+  const yeniHash = await bcrypt.hash(yeniSifre, 10);
+  db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
+    yeniHash,
+    req.user.id,
+  );
+
+  res.json({ mesaj: "Şifreniz başarıyla güncellendi." });
+});
+
+// 5. HESABI SİL (DELETE /api/auth/me) - Korumalı + ON DELETE CASCADE
+router.delete("/me", authMiddleware, (req, res) => {
+  const sonuc = db.prepare("DELETE FROM users WHERE id = ?").run(req.user.id);
+
+  if (sonuc.changes === 0) {
+    return res.status(404).json({ hata: "Kullanıcı bulunamadı." });
+  }
+
+  // PRAGMA foreign_keys = ON ve ON DELETE CASCADE sayesinde
+  // bu kullanıcıya ait tüm notlar da otomatik silinir!
+  res.json({ mesaj: "Hesabınız ve tüm notlarınız kalıcı olarak silindi." });
+});
+
 module.exports = router;

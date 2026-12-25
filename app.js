@@ -489,5 +489,79 @@ async function notKaliciSil(id) {
   }
 }
 
+// Şifre Değiştirme & Hesap Silme Elementleri
+const sifreForm = document.getElementById("sifreForm");
+const sifreMesaj = document.getElementById("sifreMesaj");
+const hesapSilBtn = document.getElementById("hesapSilBtn");
+
+function sifreMesajGoster(metin, tip = "hata") {
+  sifreMesaj.textContent = metin;
+  sifreMesaj.className = `mesaj ${tip}`;
+}
+
+// 11. ŞİFRE DEĞİŞTİR (PUT /api/auth/sifre)
+sifreForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  sifreMesajGoster("");
+
+  const token = localStorage.getItem("token");
+  const mevcutSifre = document.getElementById("mevcutSifre").value;
+  const yeniSifre = document.getElementById("yeniSifre").value;
+
+  try {
+    const cevap = await fetch(`${API_URL}/sifre`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ mevcutSifre, yeniSifre }),
+    });
+
+    const veri = await cevap.json();
+    if (!cevap.ok) {
+      return sifreMesajGoster(veri.hata || "Şifre güncellenemedi.");
+    }
+
+    sifreForm.reset();
+    sifreMesajGoster("Şifren başarıyla güncellendi!", "basari");
+  } catch {
+    sifreMesajGoster("Sunucuya bağlanılamadı.");
+  }
+});
+
+// 12. HESABI SİL (DELETE /api/auth/me)
+hesapSilBtn.addEventListener("click", async () => {
+  const onay = confirm(
+    "Hesabını ve tüm notlarını kalıcı olarak silmek istediğine emin misin?",
+  );
+  if (!onay) return;
+
+  const token = localStorage.getItem("token");
+
+  try {
+    const cevap = await fetch(`${API_URL}/me`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    const veri = await cevap.json();
+    if (!cevap.ok) {
+      return sifreMesajGoster(veri.hata || "Hesap silinemedi.");
+    }
+
+    localStorage.removeItem("token");
+    duzenlemeModunuSifirla();
+    notListesi.innerHTML = "";
+    sifreForm.reset();
+    sifreMesajGoster("");
+    profilAlani.classList.add("gizli");
+    authAlani.classList.remove("gizli");
+    mesajGoster("Hesabın ve tüm notların silindi.", "basari");
+  } catch {
+    sifreMesajGoster("Sunucuya bağlanılamadı.");
+  }
+});
+
 // Sayfa ilk açıldığında token varsa otomatik giriş yap ve notları yükle
 profiliYukle();

@@ -137,6 +137,39 @@
           <div id="notListesi" class="not-listesi"></div>
         </div>
 
+        <!-- HESAP AYARLARI BÖLÜMÜ -->
+        <div class="hesap-ayarlari">
+          <h3>Hesap Ayarları</h3>
+
+          <form id="sifreForm">
+            <input
+              type="password"
+              id="mevcutSifre"
+              placeholder="Mevcut şifren"
+              required
+            />
+            <input
+              type="password"
+              id="yeniSifre"
+              placeholder="Yeni şifre (en az 6 karakter)"
+              minlength="6"
+              required
+            />
+            <button class="btn-ana" type="submit">Şifreyi Güncelle</button>
+          </form>
+
+          <p id="sifreMesaj" class="mesaj"></p>
+
+          <div class="tehlike-bolgesi">
+            <p class="tehlike-aciklama">
+              Hesabını sildiğinde tüm notların da kalıcı olarak silinir.
+            </p>
+            <button id="hesapSilBtn" class="btn-hesap-sil" type="button">
+              Hesabımı Sil
+            </button>
+          </div>
+        </div>
+
         <button id="cikisBtn" class="btn-cikis" type="button">Çıkış Yap</button>
       </section>
     </main>
