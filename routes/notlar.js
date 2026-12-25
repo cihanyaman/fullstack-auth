@@ -1,13 +1,13 @@
 const express = require("express");
 const db = require("../db");
 const authMiddleware = require("../middleware/auth");
+const validate = require("../middleware/validate");
+const { notSchema } = require("../validation/schemas");
 
 const router = express.Router();
 
 // Bu dosyadaki TÜM rotaları koruma altına al
 router.use(authMiddleware);
-
-const GECERLI_KATEGORILER = ["Genel", "İş", "Okul", "Kişisel"];
 
 // 1. ÇÖP KUTUSUNDAKİ NOTLARI GETİR (GET /api/notlar/cop)
 router.get("/cop", (req, res) => {
@@ -48,23 +48,15 @@ router.get("/", (req, res) => {
   res.json(notlar);
 });
 
-// 3. YENİ NOT EKLE (POST /api/notlar)
-router.post("/", (req, res) => {
-  const { baslik, icerik = "", kategori = "Genel" } = req.body || {};
-
-  if (!baslik || !baslik.trim()) {
-    return res.status(400).json({ hata: "Başlık zorunludur!" });
-  }
-
-  const secilenKategori = GECERLI_KATEGORILER.includes(kategori)
-    ? kategori
-    : "Genel";
+// 3. YENİ NOT EKLE (POST /api/notlar) - Zod korumalı
+router.post("/", validate(notSchema), (req, res) => {
+  const { baslik, icerik, kategori } = req.body;
 
   const sonuc = db
     .prepare(
       "INSERT INTO notlar (user_id, baslik, icerik, kategori) VALUES (?, ?, ?, ?)",
     )
-    .run(req.user.id, baslik.trim(), icerik.trim(), secilenKategori);
+    .run(req.user.id, baslik, icerik, kategori);
 
   const yeniNot = db
     .prepare("SELECT * FROM notlar WHERE id = ?")
@@ -73,18 +65,10 @@ router.post("/", (req, res) => {
   res.status(201).json(yeniNot);
 });
 
-// 4. NOT GÜNCELLE (PUT /api/notlar/:id) - Sadece aktif notlar güncellenebilir
-router.put("/:id", (req, res) => {
+// 4. NOT GÜNCELLE (PUT /api/notlar/:id) - Zod korumalı
+router.put("/:id", validate(notSchema), (req, res) => {
   const notId = Number(req.params.id);
-  const { baslik, icerik = "", kategori = "Genel" } = req.body || {};
-
-  if (!baslik || !baslik.trim()) {
-    return res.status(400).json({ hata: "Başlık zorunludur!" });
-  }
-
-  const secilenKategori = GECERLI_KATEGORILER.includes(kategori)
-    ? kategori
-    : "Genel";
+  const { baslik, icerik, kategori } = req.body;
 
   const sonuc = db
     .prepare(
@@ -92,7 +76,7 @@ router.put("/:id", (req, res) => {
        SET baslik = ?, icerik = ?, kategori = ?, updated_at = CURRENT_TIMESTAMP
        WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
     )
-    .run(baslik.trim(), icerik.trim(), secilenKategori, notId, req.user.id);
+    .run(baslik, icerik, kategori, notId, req.user.id);
 
   if (sonuc.changes === 0) {
     return res.status(404).json({ hata: "Not bulunamadı veya yetkiniz yok!" });

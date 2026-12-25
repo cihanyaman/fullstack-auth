@@ -4,6 +4,12 @@ const jwt = require("jsonwebtoken");
 const rateLimit = require("express-rate-limit");
 const db = require("../db");
 const authMiddleware = require("../middleware/auth");
+const validate = require("../middleware/validate");
+const {
+  registerSchema,
+  loginSchema,
+  sifreSchema,
+} = require("../validation/schemas");
 
 const router = express.Router();
 
@@ -19,25 +25,11 @@ const loginLimiter = rateLimit({
 });
 
 // 1. KAYIT OL (POST /api/auth/register)
-router.post("/register", async (req, res) => {
-  const { ad, email, sifre } = req.body || {};
-
-  if (!ad || !ad.trim() || !email || !email.trim() || !sifre) {
-    return res
-      .status(400)
-      .json({ hata: "Ad, e-posta ve şifre alanları zorunludur!" });
-  }
-
-  if (sifre.length < 6) {
-    return res.status(400).json({ hata: "Şifre en az 6 karakter olmalıdır!" });
-  }
-
-  const temizEmail = email.trim().toLowerCase();
+router.post("/register", validate(registerSchema), async (req, res) => {
+  const { ad, email, sifre } = req.body;
 
   // Aynı e-posta ile kayıt var mı?
-  const mevcut = db
-    .prepare("SELECT id FROM users WHERE email = ?")
-    .get(temizEmail);
+  const mevcut = db.prepare("SELECT id FROM users WHERE email = ?").get(email);
 
   if (mevcut) {
     return res.status(409).json({ hata: "Bu e-posta adresi zaten kayıtlı!" });
@@ -48,7 +40,7 @@ router.post("/register", async (req, res) => {
 
   const sonuc = db
     .prepare("INSERT INTO users (ad, email, password_hash) VALUES (?, ?, ?)")
-    .run(ad.trim(), temizEmail, passwordHash);
+    .run(ad, email, passwordHash);
 
   res.status(201).json({
     mesaj: "Kayıt başarılı!",
@@ -56,19 +48,13 @@ router.post("/register", async (req, res) => {
   });
 });
 
-// 2. GİRİŞ YAP (POST /api/auth/login) - Rate Limit korumalı
-router.post("/login", loginLimiter, async (req, res) => {
-  const { email, sifre } = req.body || {};
-
-  if (!email || !email.trim() || !sifre) {
-    return res.status(400).json({ hata: "E-posta ve şifre zorunludur!" });
-  }
-
-  const temizEmail = email.trim().toLowerCase();
+// 2. GİRİŞ YAP (POST /api/auth/login) - Rate Limit + Zod korumalı
+router.post("/login", loginLimiter, validate(loginSchema), async (req, res) => {
+  const { email, sifre } = req.body;
 
   const kullanici = db
     .prepare("SELECT * FROM users WHERE email = ?")
-    .get(temizEmail);
+    .get(email);
 
   if (!kullanici) {
     return res.status(401).json({ hata: "E-posta veya şifre hatalı!" });
@@ -105,46 +91,39 @@ router.get("/me", authMiddleware, (req, res) => {
   res.json({ kullanici });
 });
 
-// 4. ŞİFRE DEĞİŞTİR (PUT /api/auth/sifre) - Korumalı
-router.put("/sifre", authMiddleware, async (req, res) => {
-  const { mevcutSifre, yeniSifre } = req.body || {};
+// 4. ŞİFRE DEĞİŞTİR (PUT /api/auth/sifre) - Korumalı + Zod
+router.put(
+  "/sifre",
+  authMiddleware,
+  validate(sifreSchema),
+  async (req, res) => {
+    const { mevcutSifre, yeniSifre } = req.body;
 
-  if (!mevcutSifre || !yeniSifre) {
-    return res
-      .status(400)
-      .json({ hata: "Mevcut şifre ve yeni şifre zorunludur!" });
-  }
+    const kullanici = db
+      .prepare("SELECT id, password_hash FROM users WHERE id = ?")
+      .get(req.user.id);
 
-  if (yeniSifre.length < 6) {
-    return res
-      .status(400)
-      .json({ hata: "Yeni şifre en az 6 karakter olmalıdır!" });
-  }
+    if (!kullanici) {
+      return res.status(404).json({ hata: "Kullanıcı bulunamadı." });
+    }
 
-  const kullanici = db
-    .prepare("SELECT id, password_hash FROM users WHERE id = ?")
-    .get(req.user.id);
+    const sifreDogruMu = await bcrypt.compare(
+      mevcutSifre,
+      kullanici.password_hash,
+    );
+    if (!sifreDogruMu) {
+      return res.status(401).json({ hata: "Mevcut şifreniz yanlış!" });
+    }
 
-  if (!kullanici) {
-    return res.status(404).json({ hata: "Kullanıcı bulunamadı." });
-  }
+    const yeniHash = await bcrypt.hash(yeniSifre, 10);
+    db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
+      yeniHash,
+      req.user.id,
+    );
 
-  const sifreDogruMu = await bcrypt.compare(
-    mevcutSifre,
-    kullanici.password_hash,
-  );
-  if (!sifreDogruMu) {
-    return res.status(401).json({ hata: "Mevcut şifreniz yanlış!" });
-  }
-
-  const yeniHash = await bcrypt.hash(yeniSifre, 10);
-  db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
-    yeniHash,
-    req.user.id,
-  );
-
-  res.json({ mesaj: "Şifreniz başarıyla güncellendi." });
-});
+    res.json({ mesaj: "Şifreniz başarıyla güncellendi." });
+  },
+);
 
 // 5. HESABI SİL (DELETE /api/auth/me) - Korumalı + ON DELETE CASCADE
 router.delete("/me", authMiddleware, (req, res) => {
