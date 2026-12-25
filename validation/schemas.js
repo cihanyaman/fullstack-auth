@@ -41,9 +41,20 @@ const notSchema = z.object({
     .default([]),
 });
 
+const sifremiUnuttumSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Geçerli bir e-posta girin."),
+});
+
+const sifreSifirlaSchema = z.object({
+  token: z.string().trim().min(10, "Geçersiz sıfırlama kodu."),
+  yeniSifre: z.string().min(6, "Yeni şifre en az 6 karakter olmalıdır."),
+});
+
 module.exports = {
   registerSchema,
   loginSchema,
   sifreSchema,
   notSchema,
+  sifremiUnuttumSchema,
+  sifreSifirlaSchema,
 };

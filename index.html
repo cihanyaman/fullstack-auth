@@ -12,92 +12,263 @@
       🌙
     </button>
 
-    <!-- GİRİŞ / KAYIT ALANI -->
+    <!-- GİRİŞ / KAYIT ALANI (SPLIT LAYOUT) -->
     <div id="authAlani" class="auth-kapsayici">
-      <div class="auth-kart">
-        <div class="logo-alani">
-          <svg
-            width="44"
-            height="44"
-            viewBox="0 0 48 48"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <rect width="48" height="48" rx="14" fill="#6366F1" />
-            <path
-              d="M16 15C16 13.8954 16.8954 13 18 13H27L33 19V33C33 34.1046 32.1046 35 31 35H18C16.8954 35 16 34.1046 16 33V15Z"
-              fill="white"
-              fill-opacity="0.95"
-            />
-            <path
-              d="M27 13V19H33"
-              stroke="#6366F1"
-              stroke-width="2"
-              stroke-linejoin="round"
-            />
-            <path
-              d="M20 24H29M20 28H26"
-              stroke="#6366F1"
-              stroke-width="2.2"
-              stroke-linecap="round"
-            />
-          </svg>
-          <h2>Not Defteri</h2>
+      <div class="auth-split">
+        <!-- SOL TARAF: Tanıtım & Özellikler -->
+        <div class="auth-tanitim">
+          <div class="tanitim-logo">
+            <svg
+              width="42"
+              height="42"
+              viewBox="0 0 48 48"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <rect width="48" height="48" rx="14" fill="#6366F1" />
+              <path
+                d="M16 15C16 13.8954 16.8954 13 18 13H27L33 19V33C33 34.1046 32.1046 35 31 35H18C16.8954 35 16 34.1046 16 33V15Z"
+                fill="white"
+                fill-opacity="0.95"
+              />
+              <path
+                d="M27 13V19H33"
+                stroke="#6366F1"
+                stroke-width="2"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M20 24H29M20 28H26"
+                stroke="#6366F1"
+                stroke-width="2.2"
+                stroke-linecap="round"
+              />
+            </svg>
+            <span>Not Defteri</span>
+          </div>
+
+          <h1 class="tanitim-baslik">
+            Notlarını güvenle sakla, akıllıca düzenle.
+          </h1>
+          <p class="tanitim-aciklama">
+            Modern güvenlik katmanları ve ilişkisel veritabanı mimarisiyle
+            geliştirilmiş kişisel çalışma alanın.
+          </p>
+
+          <ul class="ozellik-listesi">
+            <li>
+              <span class="ozellik-ikon">🔐</span>
+              <div>
+                <strong>Çift Token Güvenliği</strong>
+                <p>
+                  Access & Refresh token mimarisi ve sunucu taraflı oturum
+                  iptali.
+                </p>
+              </div>
+            </li>
+            <li>
+              <span class="ozellik-ikon">🏷️</span>
+              <div>
+                <strong>Etiket & Kategori Filtreleme</strong>
+                <p>
+                  Many-to-Many etiket sistemiyle notlarını saniyeler içinde bul.
+                </p>
+              </div>
+            </li>
+            <li>
+              <span class="ozellik-ikon">🛡️</span>
+              <div>
+                <strong>Zod, Helmet & Rate Limit</strong>
+                <p>Doğrulanmış API istekleri ve brute-force korumalı giriş.</p>
+              </div>
+            </li>
+            <li>
+              <span class="ozellik-ikon">🗑️</span>
+              <div>
+                <strong>Çöp Kutusu (Soft Delete)</strong>
+                <p>
+                  Yanlışlıkla silinen notlarını tek tıkla geri yükle veya kalıcı
+                  sil.
+                </p>
+              </div>
+            </li>
+          </ul>
         </div>
 
-        <div class="sekmeler">
-          <button id="tabGiris" class="sekme aktif" type="button">
-            Giriş Yap
-          </button>
-          <button id="tabKayit" class="sekme" type="button">Kayıt Ol</button>
+        <!-- SAĞ TARAF: Giriş / Kayıt / Şifre Sıfırlama Kartı -->
+        <div class="auth-kart">
+          <div class="logo-alani">
+            <h2>Hoş Geldin</h2>
+            <p class="form-alt-baslik">
+              Devam etmek için hesabına giriş yap veya kayıt ol.
+            </p>
+          </div>
+
+          <div class="sekmeler">
+            <button id="tabGiris" class="sekme aktif" type="button">
+              Giriş Yap
+            </button>
+            <button id="tabKayit" class="sekme" type="button">Kayıt Ol</button>
+          </div>
+
+          <!-- Giriş Formu -->
+          <form id="girisForm">
+            <input
+              type="email"
+              id="girisEmail"
+              placeholder="E-posta adresin"
+              required
+            />
+            <div class="sifre-kapsayici">
+              <input
+                type="password"
+                id="girisSifre"
+                placeholder="Şifren"
+                required
+              />
+              <button
+                type="button"
+                class="sifre-goster-btn"
+                data-hedef="girisSifre"
+                aria-label="Şifreyi göster"
+              >
+                👁️
+              </button>
+            </div>
+            <div class="sifremi-unuttum-satir">
+              <button type="button" id="sifremiUnuttumBtn" class="link-btn">
+                Şifremi unuttum?
+              </button>
+            </div>
+            <button class="btn-ana" type="submit">Giriş Yap</button>
+          </form>
+
+          <!-- Kayıt Formu -->
+          <form id="kayitForm" class="gizli">
+            <input
+              type="text"
+              id="kayitAd"
+              placeholder="Adın Soyadın"
+              required
+            />
+            <input
+              type="email"
+              id="kayitEmail"
+              placeholder="E-posta adresin"
+              required
+            />
+            <div class="sifre-kapsayici">
+              <input
+                type="password"
+                id="kayitSifre"
+                placeholder="Şifren (en az 6 karakter)"
+                minlength="6"
+                required
+              />
+              <button
+                type="button"
+                class="sifre-goster-btn"
+                data-hedef="kayitSifre"
+                aria-label="Şifreyi göster"
+              >
+                👁️
+              </button>
+            </div>
+            <button class="btn-ana" type="submit">Kayıt Ol</button>
+          </form>
+
+          <!-- 1. Adım: Şifremi Unuttum (E-posta Talep Formu) -->
+          <form id="sifremiUnuttumForm" class="gizli">
+            <p class="form-aciklama">
+              Kayıtlı e-posta adresini gir. Lokal ortamda sıfırlama kodu sunucu
+              terminaline yazdırılacaktır.
+            </p>
+            <input
+              type="email"
+              id="unuttumEmail"
+              placeholder="E-posta adresin"
+              required
+            />
+            <button class="btn-ana" type="submit">Sıfırlama Kodu Gönder</button>
+            <div class="form-alt-linkler">
+              <button type="button" id="tokenVarBtn" class="link-btn">
+                Zaten kodum var
+              </button>
+              <button type="button" class="link-btn giriseDonBtn">
+                Girişe dön
+              </button>
+            </div>
+          </form>
+
+          <!-- 2. Adım: Token ve Yeni Şifre Belirleme Formu -->
+          <form id="sifreSifirlaForm" class="gizli">
+            <p class="form-aciklama">
+              Terminaldeki sıfırlama kodunu ve yeni şifreni gir.
+            </p>
+            <input
+              type="text"
+              id="resetTokenInput"
+              placeholder="Sıfırlama kodu (token)"
+              required
+            />
+            <div class="sifre-kapsayici">
+              <input
+                type="password"
+                id="resetYeniSifre"
+                placeholder="Yeni şifre (en az 6 karakter)"
+                minlength="6"
+                required
+              />
+              <button
+                type="button"
+                class="sifre-goster-btn"
+                data-hedef="resetYeniSifre"
+                aria-label="Şifreyi göster"
+              >
+                👁️
+              </button>
+            </div>
+            <button class="btn-ana" type="submit">Şifreyi Sıfırla</button>
+            <div class="form-alt-linkler">
+              <button type="button" class="link-btn giriseDonBtn">
+                Girişe dön
+              </button>
+            </div>
+          </form>
+
+          <p id="mesaj" class="mesaj"></p>
         </div>
-
-        <!-- Giriş Formu -->
-        <form id="girisForm">
-          <input
-            type="email"
-            id="girisEmail"
-            placeholder="E-posta adresin"
-            required
-          />
-          <input
-            type="password"
-            id="girisSifre"
-            placeholder="Şifren"
-            required
-          />
-          <button class="btn-ana" type="submit">Giriş Yap</button>
-        </form>
-
-        <!-- Kayıt Formu -->
-        <form id="kayitForm" class="gizli">
-          <input type="text" id="kayitAd" placeholder="Adın Soyadın" required />
-          <input
-            type="email"
-            id="kayitEmail"
-            placeholder="E-posta adresin"
-            required
-          />
-          <input
-            type="password"
-            id="kayitSifre"
-            placeholder="Şifren (en az 6 karakter)"
-            minlength="6"
-            required
-          />
-          <button class="btn-ana" type="submit">Kayıt Ol</button>
-        </form>
-
-        <p id="mesaj" class="mesaj"></p>
       </div>
     </div>
 
     <!-- PROFİL & 3 SÜTUNLU PANEL ALANI -->
     <div id="profilAlani" class="panel-kapsayici gizli">
       <div class="dashboard-grid">
-        <!-- 1. SOL SÜTUN: Profil Bilgileri -->
+        <!-- 1. SOL SÜTUN: Profil Bilgileri + Avatar + İstatistikler -->
         <aside class="panel-kart sol-sutun">
-          <h3>Profil Bilgileri</h3>
+          <div class="profil-ust">
+            <div id="profilAvatar" class="profil-avatar">?</div>
+            <div class="profil-ozet-bilgi">
+              <h3 id="profilBaslikAd">Profil</h3>
+              <span class="profil-alt-etiket">Hesap Özeti</span>
+            </div>
+          </div>
+
+          <div class="profil-istatistikler">
+            <div class="istatistik-kutu">
+              <strong id="statToplamNot">0</strong>
+              <span>Not</span>
+            </div>
+            <div class="istatistik-kutu">
+              <strong id="statSabitliNot">0</strong>
+              <span>Sabitli</span>
+            </div>
+            <div class="istatistik-kutu">
+              <strong id="statEtiket">0</strong>
+              <span>Etiket</span>
+            </div>
+          </div>
+
           <div class="profil-detay">
             <div class="profil-satir">
               <span class="etiket">Kullanıcı ID</span>

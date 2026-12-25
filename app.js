@@ -16,48 +16,21 @@ temaBtn.addEventListener("click", () => {
   localStorage.setItem("tema", koyuMu ? "dark" : "light");
 });
 
-async function yetkiliFetch(url, options = {}) {
-  let accessToken = localStorage.getItem("accessToken");
-  const headers = {
-    ...(options.headers || {}),
-    Authorization: `Bearer ${accessToken}`,
-  };
+// Şifre göster / gizle butonları
+document.querySelectorAll(".sifre-goster-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const input = document.getElementById(btn.dataset.hedef);
+    if (!input) return;
 
-  let cevap = await fetch(url, { ...options, headers });
-
-  // Access token süresi dolduysa (401) sessizce yenilemeyi dene
-  if (cevap.status === 401) {
-    const refreshToken = localStorage.getItem("refreshToken");
-    if (!refreshToken) return cevap;
-
-    const yenileme = await fetch(`${API_URL}/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken }),
-    });
-
-    if (!yenileme.ok) {
-      // Refresh token da geçersizse oturumu kapat
-      localStorage.removeItem("accessToken");
-      localStorage.removeItem("refreshToken");
-      return cevap;
-    }
-
-    const { accessToken: yeniToken } = await yenileme.json();
-    localStorage.setItem("accessToken", yeniToken);
-
-    // Orijinal isteği yeni token ile tekrarla
-    cevap = await fetch(url, {
-      ...options,
-      headers: {
-        ...(options.headers || {}),
-        Authorization: `Bearer ${yeniToken}`,
-      },
-    });
-  }
-
-  return cevap;
-}
+    const gizliMi = input.type === "password";
+    input.type = gizliMi ? "text" : "password";
+    btn.textContent = gizliMi ? "🙈" : "👁️";
+    btn.setAttribute(
+      "aria-label",
+      gizliMi ? "Şifreyi gizle" : "Şifreyi göster",
+    );
+  });
+});
 
 // DOM Elementleri
 const authAlani = document.getElementById("authAlani");
@@ -66,6 +39,11 @@ const tabGiris = document.getElementById("tabGiris");
 const tabKayit = document.getElementById("tabKayit");
 const girisForm = document.getElementById("girisForm");
 const kayitForm = document.getElementById("kayitForm");
+const sifremiUnuttumForm = document.getElementById("sifremiUnuttumForm");
+const sifreSifirlaForm = document.getElementById("sifreSifirlaForm");
+const sifremiUnuttumBtn = document.getElementById("sifremiUnuttumBtn");
+const tokenVarBtn = document.getElementById("tokenVarBtn");
+const giriseDonButonlari = document.querySelectorAll(".giriseDonBtn");
 const mesajP = document.getElementById("mesaj");
 const cikisBtn = document.getElementById("cikisBtn");
 
@@ -103,6 +81,80 @@ function sifreMesajGoster(metin, tip = "hata") {
   sifreMesaj.className = `mesaj ${tip}`;
 }
 
+function tumAuthFormlariniGizle() {
+  girisForm.classList.add("gizli");
+  kayitForm.classList.add("gizli");
+  sifremiUnuttumForm.classList.add("gizli");
+  sifreSifirlaForm.classList.add("gizli");
+}
+
+function oturumuTemizle() {
+  localStorage.removeItem("accessToken");
+  localStorage.removeItem("refreshToken");
+  duzenlemeModunuSifirla();
+  seciliEtiket = null;
+  seciliFiltre = "Tümü";
+  filtreButonlari.forEach((b) =>
+    b.classList.toggle("aktif", b.dataset.kategori === "Tümü"),
+  );
+  notListesi.innerHTML = "";
+  if (etiketFiltreleri) etiketFiltreleri.innerHTML = "";
+  document.getElementById("statToplamNot").textContent = "0";
+  document.getElementById("statSabitliNot").textContent = "0";
+  document.getElementById("statEtiket").textContent = "0";
+  document.getElementById("profilAvatar").textContent = "?";
+  notMesajGoster("");
+  sifreForm.reset();
+  sifreMesajGoster("");
+  profilAlani.classList.add("gizli");
+  authAlani.classList.remove("gizli");
+  tabGiris.click();
+}
+
+// =========================================
+// OTOMATİK TOKEN YENİLEYEN FETCH YARDIMCISI
+// =========================================
+async function yetkiliFetch(url, options = {}) {
+  const accessToken = localStorage.getItem("accessToken");
+  const headers = {
+    ...(options.headers || {}),
+    Authorization: `Bearer ${accessToken}`,
+  };
+
+  let cevap = await fetch(url, { ...options, headers });
+
+  // Access token süresi dolduysa (401) sessizce yenilemeyi dene
+  if (cevap.status === 401) {
+    const refreshToken = localStorage.getItem("refreshToken");
+    if (!refreshToken) return cevap;
+
+    const yenileme = await fetch(`${API_URL}/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken }),
+    });
+
+    if (!yenileme.ok) {
+      oturumuTemizle();
+      return cevap;
+    }
+
+    const { accessToken: yeniToken } = await yenileme.json();
+    localStorage.setItem("accessToken", yeniToken);
+
+    // Orijinal isteği yeni token ile tekrarla
+    cevap = await fetch(url, {
+      ...options,
+      headers: {
+        ...(options.headers || {}),
+        Authorization: `Bearer ${yeniToken}`,
+      },
+    });
+  }
+
+  return cevap;
+}
+
 function duzenlemeModunuSifirla() {
   duzenlenenNotId = null;
   notForm.reset();
@@ -131,21 +183,41 @@ filtreButonlari.forEach((btn) => {
   });
 });
 
-// Sekme geçişleri
+// Sekme ve Şifre Sıfırlama Form Geçişleri
 tabGiris.addEventListener("click", () => {
   tabGiris.classList.add("aktif");
   tabKayit.classList.remove("aktif");
+  tumAuthFormlariniGizle();
   girisForm.classList.remove("gizli");
-  kayitForm.classList.add("gizli");
   mesajGoster("");
 });
 
 tabKayit.addEventListener("click", () => {
   tabKayit.classList.add("aktif");
   tabGiris.classList.remove("aktif");
+  tumAuthFormlariniGizle();
   kayitForm.classList.remove("gizli");
-  girisForm.classList.add("gizli");
   mesajGoster("");
+});
+
+sifremiUnuttumBtn.addEventListener("click", () => {
+  tabGiris.classList.remove("aktif");
+  tabKayit.classList.remove("aktif");
+  tumAuthFormlariniGizle();
+  sifremiUnuttumForm.classList.remove("gizli");
+  mesajGoster("");
+});
+
+tokenVarBtn.addEventListener("click", () => {
+  tumAuthFormlariniGizle();
+  sifreSifirlaForm.classList.remove("gizli");
+  mesajGoster("");
+});
+
+giriseDonButonlari.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    tabGiris.click();
+  });
 });
 
 // 1. KAYIT OL (POST /api/auth/register)
@@ -197,7 +269,8 @@ girisForm.addEventListener("submit", async (e) => {
       return mesajGoster(veri.hata || "Giriş başarısız!");
     }
 
-    localStorage.setItem("token", veri.token);
+    localStorage.setItem("accessToken", veri.accessToken);
+    localStorage.setItem("refreshToken", veri.refreshToken);
     girisForm.reset();
     profiliYukle();
   } catch {
@@ -207,19 +280,16 @@ girisForm.addEventListener("submit", async (e) => {
 
 // 3. KORUMALI PROFİLİ GETİR (GET /api/auth/me)
 async function profiliYukle() {
-  const token = localStorage.getItem("token");
-  if (!token) return;
+  const accessToken = localStorage.getItem("accessToken");
+  const refreshToken = localStorage.getItem("refreshToken");
+  if (!accessToken && !refreshToken) return;
 
   try {
-    const cevap = await fetch(`${API_URL}/me`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const cevap = await yetkiliFetch(`${API_URL}/me`);
     const veri = await cevap.json();
 
     if (!cevap.ok) {
-      localStorage.removeItem("token");
-      authAlani.classList.remove("gizli");
-      profilAlani.classList.add("gizli");
+      oturumuTemizle();
       return mesajGoster(veri.hata || "Oturum süresi doldu, tekrar giriş yap.");
     }
 
@@ -231,6 +301,16 @@ async function profiliYukle() {
       u.created_at + "Z",
     ).toLocaleString("tr-TR");
 
+    // Avatar baş harflerini hesapla ve göster
+    const basHarfler = u.ad
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((k) => k[0].toUpperCase())
+      .join("");
+    document.getElementById("profilAvatar").textContent = basHarfler || "?";
+    document.getElementById("profilBaslikAd").textContent = u.ad;
+
     authAlani.classList.add("gizli");
     profilAlani.classList.remove("gizli");
 
@@ -241,33 +321,36 @@ async function profiliYukle() {
   }
 }
 
-// 4. ÇIKIŞ YAP
-cikisBtn.addEventListener("click", () => {
-  localStorage.removeItem("token");
-  duzenlemeModunuSifirla();
-  seciliEtiket = null;
-  seciliFiltre = "Tümü";
-  notListesi.innerHTML = "";
-  if (etiketFiltreleri) etiketFiltreleri.innerHTML = "";
-  notMesajGoster("");
-  sifreMesajGoster("");
-  profilAlani.classList.add("gizli");
-  authAlani.classList.remove("gizli");
+// 4. ÇIKIŞ YAP (POST /api/auth/logout -> refreshToken'ı DB'den siler)
+cikisBtn.addEventListener("click", async () => {
+  const refreshToken = localStorage.getItem("refreshToken");
+
+  if (refreshToken) {
+    try {
+      await fetch(`${API_URL}/logout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken }),
+      });
+    } catch {
+      // Ağ hatası olsa bile istemci tarafındaki tokenları temizle
+    }
+  }
+
+  oturumuTemizle();
   mesajGoster("Çıkış yapıldı.", "basari");
 });
 
 // 5. KULLANICININ TÜM ETİKETLERİNİ GETİR (GET /api/notlar/etiketler)
 async function etiketleriYukle() {
-  const token = localStorage.getItem("token");
-  if (!token || !etiketFiltreleri) return;
+  if (!etiketFiltreleri) return;
 
   try {
-    const cevap = await fetch(`${NOTLAR_URL}/etiketler`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const cevap = await yetkiliFetch(`${NOTLAR_URL}/etiketler`);
     if (!cevap.ok) return;
 
     const etiketler = await cevap.json();
+    document.getElementById("statEtiket").textContent = etiketler.length;
     etiketFiltreleri.innerHTML = "";
 
     if (etiketler.length === 0) return;
@@ -311,9 +394,6 @@ async function etiketleriYukle() {
 
 // 6. NOTLARI VEYA ÇÖP KUTUSUNU GETİR
 async function notlariYukle() {
-  const token = localStorage.getItem("token");
-  if (!token) return;
-
   const copModunda = seciliFiltre === "Çöp Kutusu";
   let url = NOTLAR_URL;
 
@@ -327,15 +407,22 @@ async function notlariYukle() {
   }
 
   try {
-    const cevap = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const cevap = await yetkiliFetch(url);
 
     if (!cevap.ok) {
       return notMesajGoster("Notlar yüklenemedi.");
     }
 
     const notlar = await cevap.json();
+
+    // Toplam Not ve Sabitli Not istatistiklerini güncelle
+    if (!copModunda && seciliFiltre === "Tümü" && !seciliEtiket) {
+      document.getElementById("statToplamNot").textContent = notlar.length;
+      document.getElementById("statSabitliNot").textContent = notlar.filter(
+        (n) => n.is_pinned,
+      ).length;
+    }
+
     notListesi.innerHTML = "";
 
     if (notlar.length === 0) {
@@ -506,7 +593,6 @@ notForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   notMesajGoster("");
 
-  const token = localStorage.getItem("token");
   const baslik = document.getElementById("notBaslik").value.trim();
   const icerik = document.getElementById("notIcerik").value.trim();
   const kategori = notKategori.value;
@@ -524,12 +610,9 @@ notForm.addEventListener("submit", async (e) => {
   const method = duzenlemeModunda ? "PUT" : "POST";
 
   try {
-    const cevap = await fetch(url, {
+    const cevap = await yetkiliFetch(url, {
       method,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ baslik, icerik, kategori, etiketler }),
     });
 
@@ -555,13 +638,11 @@ notForm.addEventListener("submit", async (e) => {
 
 // 8. NOT SABİTLE / KALDIR (PATCH /api/notlar/:id/pin)
 async function notPinle(id) {
-  const token = localStorage.getItem("token");
   notMesajGoster("");
 
   try {
-    const cevap = await fetch(`${NOTLAR_URL}/${id}/pin`, {
+    const cevap = await yetkiliFetch(`${NOTLAR_URL}/${id}/pin`, {
       method: "PATCH",
-      headers: { Authorization: `Bearer ${token}` },
     });
 
     const veri = await cevap.json();
@@ -577,13 +658,11 @@ async function notPinle(id) {
 
 // 9. SOFT DELETE -> ÇÖP KUTUSUNA TAŞI (DELETE /api/notlar/:id)
 async function notSil(id) {
-  const token = localStorage.getItem("token");
   notMesajGoster("");
 
   try {
-    const cevap = await fetch(`${NOTLAR_URL}/${id}`, {
+    const cevap = await yetkiliFetch(`${NOTLAR_URL}/${id}`, {
       method: "DELETE",
-      headers: { Authorization: `Bearer ${token}` },
     });
 
     const veri = await cevap.json();
@@ -599,13 +678,11 @@ async function notSil(id) {
 
 // 10. ÇÖP KUTUSUNDAN GERİ YÜKLE (PATCH /api/notlar/:id/geri-yukle)
 async function notGeriYukle(id) {
-  const token = localStorage.getItem("token");
   notMesajGoster("");
 
   try {
-    const cevap = await fetch(`${NOTLAR_URL}/${id}/geri-yukle`, {
+    const cevap = await yetkiliFetch(`${NOTLAR_URL}/${id}/geri-yukle`, {
       method: "PATCH",
-      headers: { Authorization: `Bearer ${token}` },
     });
 
     const veri = await cevap.json();
@@ -622,13 +699,11 @@ async function notGeriYukle(id) {
 
 // 11. KALICI OLARAK SİL (DELETE /api/notlar/:id/kalici)
 async function notKaliciSil(id) {
-  const token = localStorage.getItem("token");
   notMesajGoster("");
 
   try {
-    const cevap = await fetch(`${NOTLAR_URL}/${id}/kalici`, {
+    const cevap = await yetkiliFetch(`${NOTLAR_URL}/${id}/kalici`, {
       method: "DELETE",
-      headers: { Authorization: `Bearer ${token}` },
     });
 
     const veri = await cevap.json();
@@ -649,17 +724,13 @@ sifreForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   sifreMesajGoster("");
 
-  const token = localStorage.getItem("token");
   const mevcutSifre = document.getElementById("mevcutSifre").value;
   const yeniSifre = document.getElementById("yeniSifre").value;
 
   try {
-    const cevap = await fetch(`${API_URL}/sifre`, {
+    const cevap = await yetkiliFetch(`${API_URL}/sifre`, {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ mevcutSifre, yeniSifre }),
     });
 
@@ -682,12 +753,9 @@ hesapSilBtn.addEventListener("click", async () => {
   );
   if (!onay) return;
 
-  const token = localStorage.getItem("token");
-
   try {
-    const cevap = await fetch(`${API_URL}/me`, {
+    const cevap = await yetkiliFetch(`${API_URL}/me`, {
       method: "DELETE",
-      headers: { Authorization: `Bearer ${token}` },
     });
 
     const veri = await cevap.json();
@@ -695,19 +763,72 @@ hesapSilBtn.addEventListener("click", async () => {
       return sifreMesajGoster(veri.hata || "Hesap silinemedi.");
     }
 
-    localStorage.removeItem("token");
-    duzenlemeModunuSifirla();
-    seciliEtiket = null;
-    seciliFiltre = "Tümü";
-    notListesi.innerHTML = "";
-    if (etiketFiltreleri) etiketFiltreleri.innerHTML = "";
-    sifreForm.reset();
-    sifreMesajGoster("");
-    profilAlani.classList.add("gizli");
-    authAlani.classList.remove("gizli");
+    oturumuTemizle();
     mesajGoster("Hesabın ve tüm notların silindi.", "basari");
   } catch {
     sifreMesajGoster("Sunucuya bağlanılamadı.");
+  }
+});
+
+// 14. ŞİFREMİ UNUTTUM TALEBİ (POST /api/auth/sifremi-unuttum)
+sifremiUnuttumForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  mesajGoster("");
+
+  const email = document.getElementById("unuttumEmail").value.trim();
+
+  try {
+    const cevap = await fetch(`${API_URL}/sifremi-unuttum`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    const veri = await cevap.json();
+
+    if (!cevap.ok) {
+      return mesajGoster(veri.hata || "Talep gönderilemedi.");
+    }
+
+    sifremiUnuttumForm.reset();
+    tumAuthFormlariniGizle();
+    sifreSifirlaForm.classList.remove("gizli");
+    mesajGoster(
+      veri.mesaj || "Sıfırlama kodu gönderildi (terminali kontrol et).",
+      "basari",
+    );
+  } catch {
+    mesajGoster("Sunucuya bağlanılamadı.");
+  }
+});
+
+// 15. YENİ ŞİFRE BELİRLE (POST /api/auth/sifre-sifirla)
+sifreSifirlaForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  mesajGoster("");
+
+  const token = document.getElementById("resetTokenInput").value.trim();
+  const yeniSifre = document.getElementById("resetYeniSifre").value;
+
+  try {
+    const cevap = await fetch(`${API_URL}/sifre-sifirla`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, yeniSifre }),
+    });
+    const veri = await cevap.json();
+
+    if (!cevap.ok) {
+      return mesajGoster(veri.hata || "Şifre sıfırlanamadı.");
+    }
+
+    sifreSifirlaForm.reset();
+    tabGiris.click();
+    mesajGoster(
+      veri.mesaj || "Şifren başarıyla sıfırlandı! Giriş yapabilirsin.",
+      "basari",
+    );
+  } catch {
+    mesajGoster("Sunucuya bağlanılamadı.");
   }
 });
 
